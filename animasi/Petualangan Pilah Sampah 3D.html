@@ -7,14 +7,30 @@
 html,body{margin:0;height:100%;overflow:hidden;background:#bfe6ff;font-family:system-ui,sans-serif;color:#17324a}
 canvas{display:block;touch-action:none}
 .p{position:fixed;background:#fffffff0;border-radius:16px;box-shadow:0 6px 24px #0003;padding:12px 16px;box-sizing:border-box}
-#top{top:calc(8px + env(safe-area-inset-top,0px));left:8px;right:8px;display:flex;justify-content:space-between;gap:8px;font-weight:700;align-items:center}
+#nav{position:fixed;top:calc(8px + env(safe-area-inset-top,0px));left:8px;right:8px;z-index:10;display:flex;align-items:center;justify-content:space-between;gap:8px;background:#fffffff0;border-radius:16px;box-shadow:0 6px 24px #0003;padding:8px 14px;box-sizing:border-box;flex-wrap:wrap}
+.nav-brand{font-weight:800;font-size:.95rem;color:#17324a;text-decoration:none}
+.nav-links{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.nav-links a{text-decoration:none;font-size:.85rem;font-weight:700;color:#17324a;padding:6px 11px;border-radius:999px;background:#1976d214;transition:background .15s}
+.nav-links a:hover,.nav-links a.active{background:#1976d2;color:#fff}
+#top{top:calc(62px + env(safe-area-inset-top,0px));left:8px;right:8px;display:flex;justify-content:space-between;gap:8px;font-weight:700;align-items:center}
 #say{left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px));max-width:640px;margin:auto;text-align:center}
-#pop{left:50%;top:22%;transform:translate(-50%,0);width:min(90%,420px);text-align:center;display:none;border:4px solid #2e9e55}
-#mid{left:50%;top:50%;transform:translate(-50%,-50%);width:min(92%,460px);max-height:85%;overflow:auto;display:none;text-align:left}
+#pop{left:50%;top:26%;transform:translate(-50%,0);width:min(90%,420px);text-align:center;display:none;border:4px solid #2e9e55}
+#mid{left:50%;top:52%;transform:translate(-50%,-50%);width:min(92%,460px);max-height:80%;overflow:auto;display:none;text-align:left}
 #tag{display:none;pointer-events:none;transform:translate(-50%,-170%);white-space:nowrap;padding:6px 10px}
 button{font:700 16px system-ui;border:0;border-radius:99px;padding:11px 20px;background:#1976d2;color:#fff;margin:6px 4px 0;cursor:pointer}
 #snd{margin:0;padding:6px 12px}
+@media (max-width:520px){
+  #top{top:calc(98px + env(safe-area-inset-top,0px))}
+}
 </style></head><body>
+<nav id="nav" aria-label="Navigasi Utama">
+  <a href="index.html" class="nav-brand">WkwkWyvern</a>
+  <div class="nav-links">
+    <a href="index.html">Depan</a>
+    <a href="beranda.html">Beranda</a>
+    <a href="animasi/beranda.html">Animasi</a>
+  </div>
+</nav>
 <div class="p" id="top"><span id="stage">Petualangan Pilah Sampah</span><span id="info">Skor 0</span><button id="snd">🔊</button></div>
 <div class="p" id="say"></div><div class="p" id="pop"></div><div class="p" id="mid"></div><div class="p" id="tag"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -140,3 +156,6 @@ const tg=$('tag');if(sel){const v=sel.g.position.clone().project(C);tg.textConte
 R.render(S,C)});
 intro();
 </script></body></html>
+```[cite: 1]
+
+Jika file game ini disimpan di dalam subfolder (misalnya `animasi/`), ubah tautan pada `#nav` menjadi `../index.html`, `../beranda.html`, dan `beranda.html`.
