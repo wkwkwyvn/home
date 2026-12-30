@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Petualangan Pilah Sampah 3D</title>
+<meta name="claude:search" content="Game edukasi 3D memilah sampah organik, anorganik, dan B3 untuk siswa. Pemain menyeret sampah ke tong berwarna bersama Bima, Naya, dan Raka.">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#bfe6ff;font-family:system-ui,sans-serif;color:#17324a}
+canvas{display:block;touch-action:none}
+.p{position:fixed;background:#fffffff0;border-radius:16px;box-shadow:0 6px 24px #0003;padding:12px 16px;box-sizing:border-box}
+#top{top:calc(8px + env(safe-area-inset-top,0px));left:8px;right:8px;display:flex;justify-content:space-between;gap:8px;font-weight:700;align-items:center}
+#say{left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px));max-width:640px;margin:auto;text-align:center}
+#pop{left:50%;top:22%;transform:translate(-50%,0);width:min(90%,420px);text-align:center;display:none;border:4px solid #2e9e55}
+#mid{left:50%;top:50%;transform:translate(-50%,-50%);width:min(92%,460px);max-height:85%;overflow:auto;display:none;text-align:left}
+#tag{display:none;pointer-events:none;transform:translate(-50%,-170%);white-space:nowrap;padding:6px 10px}
+button{font:700 16px system-ui;border:0;border-radius:99px;padding:11px 20px;background:#1976d2;color:#fff;margin:6px 4px 0;cursor:pointer}
+#snd{margin:0;padding:6px 12px}
+</style></head><body>
+<div class="p" id="top"><span id="stage">Petualangan Pilah Sampah</span><span id="info">Skor 0</span><button id="snd">🔊</button></div>
+<div class="p" id="say"></div><div class="p" id="pop"></div><div class="p" id="mid"></div><div class="p" id="tag"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const T=THREE,$=id=>document.getElementById(id);
+const R=new T.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;R.outputEncoding=T.sRGBEncoding;document.body.prepend(R.domElement);
+const S=new T.Scene();S.background=new T.Color('#bfe6ff');
+const C=new T.PerspectiveCamera(45,1,.1,100);
+function size(){R.setSize(innerWidth,innerHeight);C.aspect=innerWidth/innerHeight;const d=Math.max(11,4.6/(.414*C.aspect));C.position.set(0,d*.42,d*.93);C.lookAt(0,1.2,0);C.updateProjectionMatrix()}
+addEventListener('resize',size);size();
+S.add(new T.HemisphereLight('#fff','#8a7a66',.75));
+const L=new T.DirectionalLight('#fff0d8',.85);L.position.set(5,10,6);L.castShadow=true;L.shadow.mapSize.set(1024,1024);Object.assign(L.shadow.camera,{left:-9,right:9,top:9,bottom:-9});L.shadow.bias=-.0005;S.add(L);
+const mat=(c,k='plastik')=>new T.MeshStandardMaterial({color:new T.Color(c).convertSRGBToLinear(),map:G[k],bumpMap:G[k],bumpScale:{kain:.025,rambut:.05,kulit:.008,jeruk:.05,roti:.06,dinding:.03}[k]||.012,roughness:{plastik:.4,kulit:.7,logam:.25}[k]||.8,metalness:k=='logam'?.5:0});
+function mesh(g,c,x=0,y=0,z=0,p=S){const m=new T.Mesh(g,c.isMaterial?c:mat(c));m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;p.add(m);return m}
+const box=(w,h,d)=>new T.BoxGeometry(w,h,d),cyl=(a,b,h,n=24)=>new T.CylinderGeometry(a,b,h,n),ball=r=>new T.SphereGeometry(r,24,16);
+function tex(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'));const t=new T.CanvasTexture(c);t.encoding=T.sRGBEncoding;t.anisotropy=8;return t}
+// Tekstur detail prosedural (abu terang, dikalikan warna objek)
+function grain(k,rx=1,ry=1){const t=tex(512,512,g=>{const R_=Math.random,dot=(n,a,b,z)=>{for(let i=0;i<n;i++){const v=a+R_()*(b-a)|0;g.fillStyle=`rgb(${v},${v},${v})`;g.beginPath();g.arc(R_()*512,R_()*512,.5+R_()*z,0,7);g.fill()}};
+g.fillStyle='#ececec';g.fillRect(0,0,512,512);
+if(k=='kain'){for(let i=0;i<512;i+=6){g.fillStyle='#0000001c';g.fillRect(i,0,3,512);g.fillStyle='#ffffff55';g.fillRect(0,i,512,3)}dot(2500,190,255,1.5)}
+else if(k=='rambut'){for(let i=0;i<1400;i++){const x=R_()*512,y=R_()*512,v=110+R_()*145|0;g.strokeStyle=`rgb(${v},${v},${v})`;g.lineWidth=1+R_()*2;g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x+12,y+30,x+R_()*10,y+70);g.stroke()}}
+else if(k=='jeruk')dot(5000,165,255,4);
+else if(k=='roti'){dot(3500,160,255,5);dot(150,120,170,9)}
+else if(k=='kulit')dot(4000,222,250,2);
+else if(k=='logam'){for(let i=0;i<512;i+=2){const v=180+R_()*75|0;g.fillStyle=`rgb(${v},${v},${v})`;g.fillRect(0,i,512,2)}}
+else if(k=='dinding')dot(12000,205,255,2.5);
+else dot(6000,210,255,1.8)});t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(rx,ry);return t}
+const G={plastik:grain('plastik',2,2),kain:grain('kain',2,2),rambut:grain('rambut',2,1),kulit:grain('kulit'),jeruk:grain('jeruk'),roti:grain('roti'),logam:grain('logam'),dinding:grain('dinding',8,2)};
+// Lorong sekolah
+const ft=tex(512,512,g=>{for(let i=0;i<64;i++){g.fillStyle=(i+(i>>3))%2?'#e8d9bd':'#d9c5a0';g.fillRect(i%8*64,(i>>3)*64,62,62)}for(let i=0;i<9000;i++){g.fillStyle=['#ffffff90','#8a6f4d55','#5a4a3830'][i%3];g.fillRect(Math.random()*512,Math.random()*512,2,2)}});
+mesh(box(30,.2,24),new T.MeshStandardMaterial({map:ft,roughness:.5}),0,-.1,0);
+mesh(box(30,7,.3),mat('#fff1cf','dinding'),0,3.5,-6);mesh(box(30,1.2,.1),mat('#3b8d99','dinding'),0,.6,-5.8);
+for(let x=-10;x<=10;x+=4){mesh(box(2.4,2,.1),'#8fd3ff',x,3.7,-5.8);mesh(box(.1,2,.15),'#fff',x,3.7,-5.75);mesh(box(.35,7,.35),'#d9774b',x+2,3.5,-5.6)}
+// Tong sampah
+function label(a,b,c){return new T.MeshBasicMaterial({map:tex(256,192,g=>{g.fillStyle='#fff';g.fillRect(0,0,256,192);g.textAlign='center';g.font='80px system-ui';g.fillText(a,128,95);g.fillStyle=c;g.font='bold 34px system-ui';g.fillText(b,128,160)})})}
+const bins=[['org','ORGANIK','🍃','#2e9e55',-2.9],['anorg','ANORGANIK','♻️','#e3a600',0],['b3','B3 / BIO','⚠️','#d33a2c',2.9]].map(([k,n,ic,c,x])=>{
+const g=new T.Group();g.position.set(x,0,0);S.add(g);
+const body=mesh(cyl(.95,.78,1.8,32),c,0,.9,0,g);mesh(new T.PlaneGeometry(1.3,.98),label(ic,n,c),0,.95,.97,g);
+[.12,1.68].forEach(y=>mesh(new T.TorusGeometry(.79+y*.093,.05,8,40),c,0,y,0,g).rotation.x=1.571);for(let a=.9;a<5.5;a+=.38)mesh(box(.07,1.35,.07),c,Math.sin(a)*.87,.92,Math.cos(a)*.87,g);[-.5,.5].forEach(a=>mesh(cyl(.17,.17,.16),mat('#222','kain'),a,.17,-.7,g).rotation.z=1.571);const lid=new T.Group();lid.position.set(0,1.85,-.95);g.add(lid);mesh(cyl(1.02,1.02,.16,32),c,0,0,.95,lid);mesh(cyl(.6,.8,.14,32),c,0,.13,.95,lid);mesh(box(.5,.09,.16),mat('#333'),0,.24,.95,lid);
+const hit=mesh(box(2.5,3.4,2.2),new T.MeshBasicMaterial({visible:false}),0,1.6,0,g);
+return{k,n,c,g,body,lid,hit,open:0,blink:0}});
+// Karakter
+function kid(name,shirt,x,hair){const g=new T.Group();g.position.set(x,0,-2.2);S.add(g);
+const legs=[-.25,.25].map(a=>mesh(cyl(.16,.16,1,12),mat('#34456b','kain'),a,.5,0,g));
+legs.forEach(l=>mesh(box(.3,.16,.5),mat('#2a2a2e'),0,-.45,.1,l));mesh(cyl(.42,.55,1.25,32),mat(shirt,'kain'),0,1.6,0,g);mesh(box(.3,.12,.06),mat('#fff','kain'),0,2.14,.43,g);[1.9,1.65,1.4].forEach(y=>mesh(ball(.04),'#fff',0,y,.56-(2.22-y)*.0-(y-1.4)*.09,g));mesh(ball(.55),mat('#f0bd92','kulit'),0,2.75,0,g);mesh(ball(.07),mat('#e8ad84','kulit'),0,2.66,.55,g);mesh(new T.TorusGeometry(.14,.022,8,20,3.14),'#8c3b32',0,2.55,.5,g).rotation.z=3.14;
+mesh(new T.SphereGeometry(.59,24,16,0,6.3,0,1.25),mat(hair,'rambut'),0,2.8,-.03,g);
+[-.18,.18].forEach(a=>mesh(ball(.065),'#222',a,2.78,.52,g));
+[-.6,.6].forEach(a=>mesh(cyl(.12,.12,1,10),mat(shirt,'kain'),a,1.65,.1,g).rotation.z=a*.6);[-.9,.9].forEach(a=>mesh(ball(.13),mat('#f0bd92','kulit'),a,1.23,.1,g));
+const t=new T.Sprite(new T.SpriteMaterial({map:tex(256,80,c=>{c.fillStyle='#fff';c.fillRect(0,0,256,80);c.fillStyle='#17324a';c.font='bold 44px system-ui';c.textAlign='center';c.fillText(name,128,55)})}));t.scale.set(1.1,.34,1);t.position.y=3.65;g.add(t);
+return{g,legs}}
+const kids={Naya:kid('Naya','#4caf6e',-1.5,'#2b1a12'),Bima:kid('Bima','#2f86d6',1.5,'#111'),Raka:kid('Raka','#e8703a',4.3,'#3a2415')};
+
+// Meja kayu
+const wt=tex(512,256,g=>{g.fillStyle='#b77b45';g.fillRect(0,0,512,256);g.strokeStyle='#8a5529';for(let i=0;i<60;i++){g.beginPath();g.moveTo(0,i*5);g.bezierCurveTo(170,i*5+9,340,i*5-9,512,i*5);g.stroke()}});
+const table=mesh(box(7.6,.2,2),new T.MeshStandardMaterial({map:wt,roughness:.55}),0,.55,3);table.visible=false;
+// Sampah
+function make(shape){const g=new T.Group(),m=(a,b,x,y,z)=>mesh(a,b,x,y,z,g);
+if(shape=='pisang'){for(let i=0;i<4;i++){const p=m(cyl(.05,.14,.75,8),mat('#f5d23b','jeruk'),0,0,0);p.rotation.z=i*1.57+.8;p.position.set(Math.cos(i*1.57+2.37)*.25,Math.sin(i*1.57+2.37)*.25,0)}m(ball(.12),mat('#8a6a1f','roti'));for(let i=0;i<9;i++)m(ball(.025),'#6b4a12',Math.cos(i*.7)*.3,Math.sin(i*.7)*.3,.1)}
+if(shape=='bakso'){m(cyl(.45,.3,.25),'#eee');[-.18,.18,0].forEach((x,i)=>m(ball(.17),mat('#9b6b50','roti'),x,.18+(i>1)*.15,0))}
+if(shape=='botol'){const c=new T.MeshStandardMaterial({color:'#7fd0f5',transparent:true,opacity:.75,roughness:.15});m(cyl(.22,.22,.7),c);m(cyl(.09,.2,.2),c,0,.45,0);m(cyl(.1,.1,.1),'#1565c0',0,.6,0);m(cyl(.23,.23,.22),'#fff')}
+if(shape=='snack'){m(box(.6,.75,.18),new T.MeshStandardMaterial({roughness:.3,metalness:.25,map:tex(256,320,c=>{c.fillStyle='#d8489a';c.fillRect(0,0,256,320);for(let i=-320;i<256;i+=50){c.fillStyle='#ffffff30';c.save();c.translate(i,0);c.rotate(-.5);c.fillRect(0,0,18,600);c.restore()}c.fillStyle='#ffe066';c.textAlign='center';c.font='bold 62px system-ui';c.fillText('KRIUK!',128,100);c.font='90px system-ui';c.fillText('🥔',128,240)})}));m(box(.64,.1,.05),'#ddd',0,.4,0);}
+if(shape=='baterai'){m(cyl(.18,.18,.65),mat('#444','logam'));m(cyl(.185,.185,.2),mat('#e07b1f','logam'),0,.2,0);m(cyl(.07,.07,.1),mat('#ddd','logam'),0,.37,0)}
+if(shape=='plaster'){const p=m(box(.9,.3,.08),mat('#e8b98c','kain'));p.rotation.z=.5;m(box(.26,.22,.12),'#fff').rotation.z=.5;m(ball(.07),'#b3261e',0,0,.08)}
+if(shape=='jeruk'){m(new T.SphereGeometry(.4,20,12,0,6.3,1.57,1.57),new T.MeshStandardMaterial({color:'#ff9416',side:2,map:G.jeruk,bumpMap:G.jeruk,bumpScale:.04}),0,.15,0);m(ball(.07),'#3c7a2a',0,-.25,0)}
+if(shape=='gelas'){m(cyl(.3,.2,.65),new T.MeshStandardMaterial({color:'#cfefff',transparent:true,opacity:.7}));m(cyl(.31,.31,.05),'#fff',0,.34,0);m(cyl(.03,.03,.6),'#e53935',.08,.55,0).rotation.z=-.2}
+if(shape=='roti'){m(box(.6,.45,.25),mat('#c98b45','roti'));m(box(.48,.33,.27),mat('#f3d9a4','roti'))}
+g.scale.setScalar(1.15);return g}
+const D={pisang:['Kulit Pisang — Sisa Makanan','org'],bakso:['Sisa Bakso — Sisa Makanan','org'],botol:['Botol Plastik','anorg'],snack:['Bungkus Snack','anorg'],baterai:['Baterai Bekas','b3'],plaster:['Plaster Bekas Luka','b3'],jeruk:['Kulit Jeruk','org'],roti:['Sisa Roti','org'],gelas:['Gelas Plastik','anorg'],kancing:['Baterai Kancing','b3'],kasa:['Kasa Bekas Luka','b3']};
+const tips={org:'Tepat! Sampah organik berasal dari bahan alami dan mudah membusuk menjadi kompos.',anorg:'Hebat! Plastik, kaleng, dan kemasan anorganik tidak mudah terurai alami, jadi perlu dipilah untuk didaur ulang.',b3:'Kerja bagus! Baterai (B3) dan limbah bekas luka tidak boleh dicampur karena berbahaya atau mencemari.'};
+const hint={org:'Sampah ini dari bahan alami. Coba cari tong Organik!',anorg:'Plastik tidak bisa membusuk seperti sisa makanan. Masukkan ke tong anorganik ya!',b3:'Hati-hati! Baterai dan limbah bekas luka punya risiko bahaya. Pilih tong khusus B3 / Bio!'};
+const scenes=[
+{who:'Naya',t:'Adegan 2: Organik',say:'Kulit buah dan sisa makanan ini bisa diolah jadi pupuk kompos kalau masuk ke tong organik!',items:['pisang','bakso']},
+{who:'Bima',t:'Adegan 3: Anorganik',say:'Botol minum dan bungkus jajanan ini harus masuk ke anorganik supaya bisa diproses lebih lanjut.',items:['botol','snack']},
+{who:'Raka',t:'Adegan 4: B3 / Bio',say:'Kakiku tadi tergores ranting. Baterai bekas dan plaster bekas luka harus dibuang ke tempat khusus B3/Bio agar aman untuk semua.',items:['baterai','plaster']},
+{t:'Adegan 5: Tantangan Cepat',say:'Pilah keenam sampah di meja. Santai saja, tidak perlu buru-buru!',items:['jeruk','gelas','snack','roti','kancing','kasa']}];
+// Audio & narasi
+let ac,mute=false;
+function beep(...f){if(mute)return;ac=ac||new AudioContext();f.forEach((h,i)=>{const o=ac.createOscillator(),v=ac.createGain(),t=ac.currentTime+i*.1;o.frequency.value=h;v.gain.setValueAtTime(.12,t);v.gain.exponentialRampToValueAtTime(.001,t+.2);o.connect(v).connect(ac.destination);o.start(t);o.stop(t+.2)})}
+function voice(s){if(!window.speechSynthesis)return;speechSynthesis.cancel();if(mute)return;const u=new SpeechSynthesisUtterance(s);u.lang='id-ID';speechSynthesis.speak(u)}
+function talk(who,s){$('say').innerHTML=`<b>${who}:</b> ${s}`;voice(s)}
+$('snd').onclick=()=>{mute=!mute;$('snd').textContent=mute?'🔇':'🔊';if(mute&&window.speechSynthesis)speechSynthesis.cancel()};
+let items=[],idx=-1,score=0,wrong=0,time=60,sel=null,drag=false,hover=null,popT,walk=3,sparks=[];
+function pop(title,msg,ok){const p=$('pop');p.innerHTML=`<h3 style="margin:0">${title}</h3>${msg}`;p.style.borderColor=ok?'#2e9e55':'#e3a600';p.style.display='block';clearTimeout(popT);popT=setTimeout(()=>p.style.display='none',4200)}
+function load(i){idx=i;const s=scenes[i];$('stage').textContent=s.t;items.forEach(o=>S.remove(o.g));sel=null;table.visible=i==3;time=60;
+items=s.items.map((k,n)=>{const key=D[k]?k:'snack',g=make({kancing:'baterai',kasa:'plaster'}[k]||k);if(k=='kancing')g.scale.set(1.5,.5,1.5);const six=i==3;g.position.set(six?(n-2.5)*1.25:(n-.5)*2.6,six?1.15:1.3,3);S.add(g);return{g,home:g.position.clone(),name:D[key][0],cat:D[key][1]}});
+for(const n in kids)kids[n].g.position.z=n==s.who?-2.4:-2.9;
+talk(s.who||'Narator',s.say);status()}
+function status(){$('info').textContent=`Skor ${score}`+(idx==3?` · ⏱ ${time>0?Math.ceil(time):'santai'}`:'')}
+function panel(h){$('mid').innerHTML=h;$('mid').style.display='block'}
+function start(){score=wrong=0;$('mid').style.display='none';$('say').style.display='block';load(0)}
+function intro(){$('say').style.display='none';items.forEach(o=>S.remove(o.g));items=[];idx=-1;walk=0;table.visible=false;$('stage').textContent='Adegan 1: Selesai Jajan';
+const s='Wah, seru sekali jalan-jalan dan jajan hari ini! Tapi sebelum kembali ke kelas, ada tugas penting: membuang sampah sesuai jenisnya. Yuk, bantu Bima, Naya, dan Raka memilah sampah mereka!';
+panel(`<p>${s}</p><button onclick="voice('${s}')">🔊 Dengar Narator</button><button onclick="start()">Mulai Pilah Sampah</button>`)}
+function learn(){panel(`<h3>Jenis Sampah</h3><p>🍃 <b>Organik:</b> sisa makanan, kulit buah, daun. Bisa jadi kompos.</p><p>♻️ <b>Anorganik:</b> plastik, kaleng, kemasan. Dipilah untuk didaur ulang.</p><p>⚠️ <b>B3 / Bio:</b> baterai, kasa dan plaster bekas luka. Jangan dicampur.</p><button onclick="intro()">Main Lagi</button>`)}
+function finish(){idx=4;$('pop').style.display=$('say').style.display='none';walk=0;table.visible=false;
+panel(`<h2>🎉 Luar biasa!</h2><p><b>Skor ${score}</b> · salah coba ${wrong}×</p><ul><li>Organik mudah membusuk dan bisa jadi kompos.</li><li>Anorganik dipilah untuk didaur ulang.</li><li>B3 / Bio dipisahkan karena berisiko.</li></ul><button onclick="intro()">Main Lagi</button><button onclick="learn()">Pelajari Lagi Jenis Sampah</button>`);
+voice('Luar biasa! Dengan memilah sampah organik, anorganik, dan B3 atau bio, sekolah kita tetap bersih, aman, dan ramah lingkungan. Sampai jumpa di petualangan belajar berikutnya!')}
+// Interaksi
+const ray=new T.Raycaster(),ptr=new T.Vector2(),plane=new T.Plane(),hitP=new T.Vector3(),nrm=new T.Vector3();
+function aim(e){ptr.set(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2);ray.setFromCamera(ptr,C)}
+const binAt=()=>{const h=ray.intersectObjects(bins.map(b=>b.hit))[0];return h&&bins.find(b=>b.hit==h.object)};
+const cv=R.domElement;
+cv.onpointerdown=e=>{aim(e);const o=items.find(o=>!o.done&&ray.intersectObject(o.g,true).length);
+if(o){sel=o;drag=true;cv.setPointerCapture(e.pointerId);C.getWorldDirection(nrm);plane.setFromNormalAndCoplanarPoint(nrm,o.g.position);beep(520)}
+else if(sel){const b=binAt();if(b)place(sel,b)}};
+cv.onpointermove=e=>{if(!drag)return;aim(e);if(ray.ray.intersectPlane(plane,hitP))sel.g.position.copy(hitP);hover=binAt()};
+cv.onpointerup=cv.onpointercancel=e=>{if(!drag)return;drag=false;aim(e);const b=binAt();hover=null;if(b)place(sel,b);else sel.g.position.copy(sel.home)};
+function place(o,b){sel=null;if(o.done)return;
+if(o.cat!=b.k){wrong++;b.blink=1.2;o.g.position.copy(o.home);beep(300,220);return pop('Coba Periksa Lagi',hint[o.cat])}
+o.done=true;score+=10;S.remove(o.g);b.open=1.4;beep(523,659,784);pop(`${{org:'🍃',anorg:'♻️',b3:'🛡️'}[b.k]} Tepat! (${b.n})`,tips[b.k],true);status();
+for(let i=0;i<24;i++){const m=mesh(box(.14,.14,.03),b.c,b.g.position.x,2,0);sparks.push({m,v:new T.Vector3(Math.random()*4-2,Math.random()*4+1,Math.random()*3-1),l:1.2})}
+const at=idx;if(items.every(x=>x.done))setTimeout(()=>{if(idx!=at)return;at<3?load(at+1):finish()},2600)}
+const clock=new T.Clock();let t=0;
+R.setAnimationLoop(()=>{const d=Math.min(clock.getDelta(),.05);t+=d;
+if(walk<3)walk+=d;const w=Math.min(walk/3,1);
+if(idx<0||idx==4){let i=0;for(const n in kids){const k=kids[n],x=(i++)*2.9-1.45;k.g.position.x=x;k.g.position.z=-5+w*2.3;k.legs.forEach((l,j)=>l.rotation.x=w<1?Math.sin(t*9+j*3.14)*.5:0);k.g.position.y=idx==4&&w==1?Math.abs(Math.sin(t*4+i))*.2:0}}
+else{for(const n in kids){const k=kids[n];k.g.position.y=n==scenes[idx].who?Math.abs(Math.sin(t*3))*.12:0;k.legs.forEach(l=>l.rotation.x=0)}}
+if(idx==3&&time>0){time-=d;status()}
+items.forEach((o,i)=>{if(o.done)return;o.g.rotation.y=Math.sin(t+i)*.5;if(o!=sel)o.g.position.y=o.home.y+Math.sin(t*2+i)*.08});
+bins.forEach(b=>{b.open=Math.max(0,b.open-d);b.blink=Math.max(0,b.blink-d);b.lid.rotation.x+=((b.open>0?-1.7:0)-b.lid.rotation.x)*d*9;b.g.scale.setScalar(b==hover?1.1:1);b.body.material.emissive.setScalar(b.blink>0&&Math.sin(t*14)>0?.25:0)});
+sparks=sparks.filter(s=>{s.l-=d;s.v.y-=6*d;s.m.position.addScaledVector(s.v,d);s.m.rotation.x+=d*6;if(s.l<=0){S.remove(s.m);s.m.geometry.dispose();s.m.material.dispose()}return s.l>0});
+const tg=$('tag');if(sel){const v=sel.g.position.clone().project(C);tg.textContent=sel.name;tg.style.display='block';tg.style.left=(v.x+1)/2*innerWidth+'px';tg.style.top=(1-v.y)/2*innerHeight+'px'}else tg.style.display='none';
+R.render(S,C)});
+intro();
+</script></body></html>
