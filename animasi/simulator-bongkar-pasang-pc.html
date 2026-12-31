@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Simulator Bongkar Pasang PC</title>
+<style>
+body{margin:0;overflow:hidden;background:#f5f5f5;font:13px system-ui,sans-serif;color:#1c2430}
+.g{position:fixed;background:#ffffffb8;backdrop-filter:blur(14px);border:1px solid #fff;border-radius:12px;box-shadow:0 8px 30px #0002;padding:12px}
+#list{left:12px;top:12px;width:170px;max-height:calc(100% - 120px);overflow:auto}
+#info{right:12px;top:70px;width:250px}#watt{right:12px;top:12px;font-size:18px;font-weight:700}
+#bar{bottom:12px;left:50%;transform:translateX(-50%);display:flex;gap:8px;flex-wrap:wrap;justify-content:center;width:max-content;max-width:92%}
+button{font:inherit;border:1px solid #cfd5dd;background:#fff;border-radius:8px;padding:7px 11px;cursor:pointer}
+button.on{background:#1463ff;color:#fff}
+#list button{display:block;width:100%;text-align:left;margin:3px 0;padding:5px 8px}
+#kab button{display:block;width:100%;text-align:left;margin:3px 0;padding:5px 8px}@media(max-width:700px){#kab{left:140px!important;width:150px!important}}
+#list button.off{color:#8a93a0;border-style:dashed}
+#msg{position:fixed;left:50%;top:12px;transform:translateX(-50%);background:#1c2430;color:#fff;padding:9px 14px;border-radius:8px;opacity:0;transition:.3s;pointer-events:none;max-width:60%}
+@media(max-width:700px){#list{width:120px;max-height:35%}#info{width:170px;top:auto;bottom:130px}}
+</style></head><body>
+<div class="g" id="list"></div><div class="g" id="watt"></div>
+<div class="g" id="info">Arahkan atau klik komponen. Mulai dengan melepas panel kaca.</div>
+<div class="g" id="bar"><button id="ex">Bongkar semua</button><button id="as">Rakit semua</button><button id="km">Menu kabel</button><button id="dg">Cek gangguan</button><button id="pw">Power ON</button><button id="fl">Tampilkan aliran listrik</button></div>
+<div class="g" id="diag" style="display:none;left:50%;top:60px;transform:translateX(-50%);width:min(380px,85%);max-height:60%;overflow:auto;background:#fffffff2;z-index:2"></div>
+<div class="g" id="kab" style="display:none;left:200px;top:60px;width:200px;max-height:65%;overflow:auto"></div>
+<div id="msg">Memuat Three.js (perlu internet)…</div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script>addEventListener('error',e=>{const m=document.getElementById('msg');m.style.opacity=1;m.textContent='Gagal memuat: '+(e.message||'Three.js tidak bisa diunduh, periksa koneksi internet')},true)</script>
+<script type="module">
+import * as T from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
+const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),R=Math.random,PI=Math.PI,$=id=>document.getElementById(id);
+
+const ren=new T.WebGLRenderer({antialias:true});
+ren.setPixelRatio(Math.min(devicePixelRatio,2));ren.setSize(innerWidth,innerHeight);
+ren.shadowMap.enabled=true;ren.shadowMap.type=T.PCFSoftShadowMap;
+ren.toneMapping=T.ACESFilmicToneMapping;ren.outputColorSpace=T.SRGBColorSpace;
+document.body.prepend(ren.domElement);
+const scene=new T.Scene();scene.background=new T.Color('#f5f5f5');
+scene.environment=new T.PMREMGenerator(ren).fromScene(new RoomEnvironment(),.04).texture;
+const cam=new T.PerspectiveCamera(40,innerWidth/innerHeight,.1,200);cam.position.set(6,8,15);
+const orb=new OrbitControls(cam,ren.domElement);
+Object.assign(orb,{enableDamping:true,minDistance:4,maxDistance:30,maxPolarAngle:PI*.49,minAzimuthAngle:-PI*.6,maxAzimuthAngle:PI*.6});
+orb.target.set(0,2,0);
+scene.add(new T.HemisphereLight(0xffffff,0xb9b4aa,.7));
+const sun=new T.DirectionalLight(0xffffff,1.6);sun.position.set(6,14,9);sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-12,right:12,top:12,bottom:-12});
+sun.shadow.bias=-.0002;sun.shadow.normalBias=.02;scene.add(sun);
+const rim=new T.DirectionalLight(0xbcd4ff,.8);rim.position.set(-9,6,-7);scene.add(rim);
+
+/* Tekstur PBR prosedural: albedo, roughness, bump, metalness */
+function pbr(draw,rep=1,o={}){
+ const cs=[0,1,2,3].map(()=>{const c=document.createElement('canvas');c.width=c.height=512;return c}),g=cs.map(c=>c.getContext('2d'));
+ const p=(fn,col,r,b,m)=>[col,gray(r),gray(b),gray(m)].forEach((s,i)=>{g[i].fillStyle=g[i].strokeStyle=s;fn(g[i])});
+ draw(p);
+ const t=cs.map((c,i)=>{const x=new T.CanvasTexture(c);x.wrapS=x.wrapT=T.RepeatWrapping;x.repeat.set(rep,rep);x.anisotropy=8;if(!i)x.colorSpace=T.SRGBColorSpace;return x});
+ return new T.MeshStandardMaterial({map:t[0],roughnessMap:t[1],bumpMap:t[2],metalnessMap:t[3],roughness:1,metalness:1,bumpScale:.6,...o});
+}
+const gray=v=>`rgb(${v*255},${v*255},${v*255})`,all=c=>c.fillRect(0,0,512,512);
+const grain=(col,r,m)=>p=>{p(all,col,r,.5,m);for(let i=0;i<5000;i++){const x=R()*512,y=R()*512;p(c=>c.fillRect(x,y,2,2),col,r+R()*.1-.05,R(),m)}};
+const metal=pbr(p=>{p(all,'#c3c7cc',.25,.5,.9);for(let i=0;i<2500;i++){const x=R()*512,y=R()*512,v=170+R()*70|0;p(c=>c.fillRect(x,y,40+R()*150,1),`rgb(${v},${v},${v+5})`,.18+R()*.16,R(),.9)}});
+const dark=pbr(grain('#22252a',.65,.1),2),steel=pbr(grain('#34383e',.45,.7),2),white=pbr(grain('#d9dadc',.65,.1),2);
+const braid=pbr(p=>{p(all,'#17181b',.7,.3,0);for(let y=0;y<512;y+=32)for(let x=0;x<512;x+=32)p(c=>c.fillRect(x,y,(x+y)%64?30:14,(x+y)%64?14:30),'#3b3e45',.6,.9,0)});
+const pcb=base=>pbr(p=>{p(all,base,.6,.4,0);
+ for(let i=0;i<220;i++){let x=R()*512|0,y=R()*512|0;const a=20+R()*70,d=R()<.5?1:-1;
+  p(c=>{c.lineWidth=1.5;c.beginPath();c.moveTo(x,y);c.lineTo(x+a,y);c.lineTo(x+a+25,y+25*d);c.lineTo(x+a+25,y+(25+a)*d);c.stroke()},'#6f7f4a',.4,.65,.5);
+  p(c=>{c.beginPath();c.arc(x,y,3,0,7);c.fill()},'#c9a24a',.3,.8,1)}
+ p(c=>{c.font='13px monospace';['ATX B-SERIES','PCIEX16_1','DDR5_A2','DDR5_B2','CPU_FAN','JFP1','M2_1'].forEach((s,i)=>c.fillText(s,30+i*67%400,40+i*71))},'#e8e8e0',.8,.55,0)});
+const gold=new T.MeshStandardMaterial({color:0xd8ab45,metalness:1,roughness:.3}),copper=new T.MeshStandardMaterial({color:0xc8744a,metalness:1,roughness:.3});
+const leds=[];const led=(hue)=>{const m=new T.MeshStandardMaterial({color:0x777c85,emissive:new T.Color().setHSL(hue,1,.5),emissiveIntensity:0});leds.push(m);return m};
+
+/* Helper bentuk */
+function mesh(geo,mat,par,x=0,y=0,z=0){const m=new T.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;par.add(m);return m}
+const box=(w,h,d,mat,par,x,y,z)=>mesh(new RoundedBoxGeometry(w,h,d,2,Math.min(w,h,d)*.2),mat,par,x,y,z);
+const cyl=(r,h,mat,par,x,y,z,ax='y')=>{const m=mesh(new T.CylinderGeometry(r,r,h,24),mat,par,x,y,z);if(ax=='z')m.rotation.x=PI/2;if(ax=='x')m.rotation.z=PI/2;return m};
+function label(lines,w,h,par,x,y,z,bg='#eee',fg='#111'){const c=document.createElement('canvas');c.width=512;c.height=512*h/w;const g=c.getContext('2d');g.fillStyle=bg;g.fillRect(0,0,c.width,c.height);g.fillStyle=fg;g.textAlign='center';g.textBaseline='middle';const s=Math.min(c.height/(lines.length+.5),60);g.font=`600 ${s}px sans-serif`;lines.forEach((l,i)=>g.fillText(l,256,c.height/2+(i-(lines.length-1)/2)*s*1.15,490));const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;return mesh(new T.PlaneGeometry(w,h),new T.MeshStandardMaterial({map:t,roughness:.5}),par,x,y,z)}
+
+/* Studio: cyclorama + meja */
+{const g=new T.PlaneGeometry(70,1,1,120),a=g.attributes.position,r=7;
+for(let i=0;i<a.count;i++){const s=(a.getY(i)+.5)*55;let y=-7.5,z=25-s;if(s>36){const q=Math.min((s-36)/r,PI/2);z=-11-Math.sin(q)*r;y+=r*(1-Math.cos(q))+Math.max(0,s-36-r*PI/2)}a.setXYZ(i,a.getX(i),y,z)}
+g.computeVertexNormals();mesh(g,new T.MeshStandardMaterial({color:0xf2f2f2,roughness:.55,side:2}),scene).castShadow=false;}
+const wood=pbr(p=>{p(all,'#d8b98c',.55,.5,0);for(let i=0;i<260;i++){const y=R()*512;p(c=>{c.lineWidth=R()*2;c.beginPath();c.moveTo(0,y);c.bezierCurveTo(170,y+R()*14-7,340,y+R()*14-7,512,y);c.stroke()},'#b48e5e66',.65,.35,0)}});
+box(20,.3,11,wood,scene,0,-.15,0);for(const x of[-9.4,9.4])for(const z of[-5,5])box(.35,7.2,.35,steel,scene,x,-3.9,z);
+
+/* Kipas */
+const rotors=[];
+function fan(r,par,id,hue){const f=new T.Group();par.add(f);
+ mesh(new T.TorusGeometry(r,.055,8,40),dark,f);mesh(new T.TorusGeometry(r*.93,.018,8,40),led(hue),f,0,0,.05);
+ for(const a of[0,PI/2]){const s=box(r*2,.035,.03,dark,f,0,0,-.08);s.rotation.z=a+PI/4}
+ const rot=new T.Group();f.add(rot);cyl(r*.3,.14,steel,rot,0,0,0,'z');
+ const sh=new T.Shape();sh.moveTo(r*.25,-.04);sh.quadraticCurveTo(r*.6,-r*.25,r*.87,-r*.12);sh.lineTo(r*.83,r*.3);sh.quadraticCurveTo(r*.55,r*.2,r*.25,r*.08);
+ const bg=new T.ExtrudeGeometry(sh,{depth:.012,bevelEnabled:false});bg.rotateX(.4);
+ for(let i=0;i<9;i++)mesh(bg,dark,rot).rotation.z=i*PI*2/9;
+ rotors.push({rot,id});return f}
+
+/* Komponen */
+const P={},pick=[];
+function part(id,name,fn,spec,w,home,out,rot=[0,0,0],req=[]){const g=new T.Group();g.position.copy(home);g.userData.id=id;scene.add(g);pick.push(g);
+ P[id]={id,name,fn,spec,w,g,home,out,rot,req,on:true,t:0,wait:0};return g}
+const flat=[-PI/2,0,0];
+/* Casing */
+const cs=part('case','Casing Mid-Tower ATX','Menopang dan melindungi komponen serta mengatur airflow.','Rangka baja, kaca tempered, PSU shroud, I/O depan',0,V(),null);
+for(const y of[.06,4.75])for(const z of[-1.1,1.1])box(4.7,.12,.12,steel,cs,0,y,z);
+for(const x of[-2.3,2.3]){for(const z of[-1.1,1.1])box(.12,4.8,.12,steel,cs,x,2.4,z);for(const y of[.06,4.75])box(.12,.12,2.2,steel,cs,x,y,0)}
+box(3.5,3.9,.05,steel,cs,-.45,2.85,-1.12);box(4.6,.06,2.2,steel,cs,0,.03,0);box(3.3,.05,2.15,dark,cs,-.6,1,0);
+for(let i=0;i<22;i++){box(.06,.04,2.1,steel,cs,-2+i*.19,4.76,0);box(.04,4.5,.035,steel,cs,2.34,2.4,-1+i*.095)}
+box(1.3,.06,.35,dark,cs,1.3,4.83,.75);cyl(.09,.05,led(.55),cs,1.75,4.87,.75);for(const x of[.85,1.1])box(.16,.04,.07,metal,cs,x,4.87,.75);
+for(const x of[-1.8,1.8])for(const z of[-.8,.8])box(.5,.12,.3,dark,cs,x,-.02,z);
+
+const glass=part('glass','Panel Kaca Tempered','Menutup casing sambil memperlihatkan isinya.','Tempered glass 4 mm',0,V(0,2.4,1.19),V(-7.2,0,1),flat);
+mesh(new T.BoxGeometry(4.6,4.7,.04),new T.MeshPhysicalMaterial({color:0xdde8ee,transmission:.95,transparent:true,opacity:.6,ior:1.5,roughness:.05,thickness:.04}),glass).castShadow=false;
+for(const x of[-2.15,2.15])for(const y of[-2.2,2.2])cyl(.07,.08,metal,glass,x,y,.03,'z');
+
+const psu=part('psu','Power Supply (PSU)','Mengubah listrik AC menjadi DC 12 V, 5 V, dan 3,3 V.','750 W 80+ Gold, ATX modular',0,V(-1.4,.5,0),V(-4.8,0,3.6));
+box(1.6,.86,1.5,dark,psu);label(['750W 80+ GOLD','+12V 62A | +5V 20A','AC 100–240V'],1.3,.65,psu,0,0,.757,'#d9a93c');
+fan(.55,psu,'psu',.58).rotation.x=PI/2;psu.children.at(-1).position.y=-.44;
+box(.03,.3,.4,steel,psu,-.81,0,.3);for(let i=0;i<6;i++)box(.03,.14,.16,white,psu,.81,i<3?.18:-.14,-.4+(i%3)*.4);
+
+const B=V(-.75,2.8,-.85),at=(x,y,z=0)=>B.clone().add(V(x,y,z));
+const mb=part('mobo','Motherboard ATX','Menghubungkan seluruh komponen dan mengatur komunikasi data.','305 × 244 mm, 4 DIMM, PCIe x16, M.2',40,B,V(-.4,0,3.4),flat);
+box(2.44,3.05,.05,pcb('#10261d'),mb);
+box(.55,.55,.05,metal,mb,0,.7,.04);
+for(let i=0;i<4;i++){box(.07,1.38,.08,i%2?dark:steel,mb,.55+i*.12,.6,.06)}
+box(.3,1.3,.38,metal,mb,-1.05,.8,.21);for(let i=0;i<6;i++)box(.04,.13,.2,i<2?gold:dark,mb,-1.21,.3+i*.2,.21);
+for(let i=0;i<9;i++){box(.055,.22,.25,metal,mb,-.35+i*.08,1.37,.15);box(.25,.055,.25,metal,mb,-.62,.4+i*.08,.15)}
+box(.95,.11,.1,metal,mb,-.35,-.35,.07);box(.95,.09,.08,dark,mb,-.35,-.95,.06);
+box(.45,.45,.14,metal,mb,.65,-.85,.09);cyl(.11,.05,metal,mb,.15,-.85,.05,'z');
+box(.11,.54,.14,white,mb,1.12,.4,.09);box(.34,.11,.14,white,mb,-.8,1.43,.09);box(.3,.08,.1,dark,mb,.8,-1.42,.07);
+
+const cpu=part('cpu','Prosesor SMKN Kasomalang','Otak komputer yang menjalankan instruksi program.','8 core / 16 thread, TDP 125 W',125,at(0,.7,.08),V(-2.9,0,2.4),flat,['mobo']);
+box(.42,.42,.025,pcb('#1d5a3a'),cpu);box(.33,.33,.04,metal,cpu,0,0,.03);label(['SMKN','KASOMALANG','5.4 GHz'],.28,.2,cpu,0,0,.052,'#b9bec4');
+
+const cool=part('cooler','CPU Cooler Tower','Memindahkan panas prosesor ke udara lewat heatpipe dan sirip.','4 heatpipe tembaga, kipas 92 mm',4,at(0,.7,.15),V(2.3,0,3.8),flat,['mobo','cpu']);
+box(.4,.4,.1,copper,cool,0,0,.03);for(let i=0;i<34;i++)box(.55,.9,.012,metal,cool,0,0,.2+i*.033);
+for(const x of[-.14,.14])for(const y of[-.22,.22])cyl(.04,1.32,copper,cool,x,y,.7,'z');
+const cf=fan(.43,cool,'cooler',.5);cf.position.set(.37,0,.73);cf.rotation.y=PI/2;
+
+[1,3].forEach((s,k)=>{const r=part('ram'+k,'RAM DDR5 #'+(k+1),'Memori kerja sementara untuk data yang sedang diproses.','16 GB DDR5-6000, 5 W',5,at(.55+s*.12,.6,.29),V(4.5,0,2.7+k*.9),[0,0,PI/2],['mobo']);
+ box(.025,1.33,.31,pcb('#111'),r);box(.07,1.3,.24,metal,r,0,0,.04);box(.065,1.26,.06,led(.85-k*.3),r,0,0,.19);
+ for(let i=0;i<30;i++)box(.035,.027,.06,gold,r,0,-.62+i*.043,-.16)});
+
+const m2=part('m2','SSD M.2 NVMe','Penyimpanan sangat cepat untuk sistem operasi.','1 TB, form factor 2280 (22 × 80 mm), 7 W',7,at(0,-.08,.06),V(-2.9,0,3.8),flat,['mobo']);
+box(.8,.22,.02,pcb('#111'),m2);for(const x of[-.2,.12])box(.22,.17,.025,dark,m2,x,0,.02);label(['NVMe 1TB'],.3,.1,m2,.12,0,.035);box(.05,.18,.022,gold,m2,-.4,0,.002);
+
+const sata=part('sata','SSD SATA 2,5 inci','Penyimpanan tambahan untuk data dan game.','1 TB, 100 × 70 × 7 mm, 3 W',3,V(1.2,1.07,.1),V(4.6,0,.8));
+box(1,.07,.7,steel,sata);label(['SATA SSD 1TB'],.8,.4,sata,0,.04,0).rotation.x=-PI/2;
+
+const gpu=part('gpu','Kartu Grafis (GPU)','Merender grafis 3D, video, dan komputasi paralel.','12 GB, 285 W, 3 kipas, 16-pin',285,at(.3,-.35,.68),V(6.8,0,1.2),[0,0,0],['mobo']);
+box(3,.04,1.2,metal,gpu,0,.22,0);for(let i=0;i<40;i++)box(.02,.25,1.1,metal,gpu,-1.4+i*.072,.06,0);
+for(const z of[-.58,.58])box(3,.2,.07,dark,gpu,0,-.1,z);for(const x of[-1.49,-.5,.5,1.49])box(.05,.14,1.15,dark,gpu,x,-.15,0);
+for(const x of[-1,0,1]){const f=fan(.44,gpu,'gpu',.75);f.position.set(x,-.2,0);f.rotation.x=PI/2}
+box(.9,.03,.1,gold,gpu,-.65,0,-.63);box(.05,.55,1.2,metal,gpu,-1.55,0,0);box(.32,.14,.1,dark,gpu,.65,.1,.63);
+label(['RTX-CLASS 12GB'],1.5,.16,gpu,0,.02,.62,'#22252a','#fff');
+
+const ff=part('ffan','3 Kipas Depan (intake)','Menarik udara dingin ke dalam casing.','3 × 120 mm, total 9 W',9,V(2.15,2.8,0),V(8.5,0,3),[0,0,PI/2]);
+[-1.15,0,1.15].forEach((y,i)=>{const f=fan(.53,ff,'ffan',.5+i*.12);f.position.y=y;f.rotation.y=-PI/2});
+const rf=part('rfan','Kipas Belakang (exhaust)','Membuang udara panas keluar casing.','120 mm, 3 W',3,V(-2.18,3.65,.3),V(-3.5,0,-1.4),[0,0,PI/2]);
+fan(.53,rf,'rfan',.6).rotation.y=-PI/2;
+
+box(.8,.3,.8,white,scene,-4.3,.15,-3);
+/* Monitor */
+const mon=part('mon','Monitor SMKN Kasomalang','Menampilkan gambar dari kartu grafis lewat kabel HDMI.','24 inci, 1920 × 1080, adaptor sendiri',0,V(5.6,0,-2.4),null);mon.rotation.y=-.25;
+box(2,.1,1.2,steel,mon,0,.05,0);box(.3,1.6,.2,steel,mon,0,.85,-.15);box(5.3,3.2,.18,dark,mon,0,2.9,0);
+label(['SMKN KASOMALANG'],2.2,.24,mon,0,1.43,.095,'#22252a','#fff');
+const sc=document.createElement('canvas');sc.width=1024;sc.height=576;const sx=sc.getContext('2d'),st=new T.CanvasTexture(sc);st.colorSpace=T.SRGBColorSpace;
+mesh(new T.PlaneGeometry(5.1,2.75),new T.MeshBasicMaterial({map:st,toneMapped:false}),mon,0,3.05,.095);
+
+/* Kabel */
+const cables=[];
+function cable(id,name,spec,ends,pts,n,col){const g=new T.Group();g.userData.id=id;scene.add(g);pick.push(g);
+ const curve=new T.CatmullRomCurve3(pts.map(p=>V(...p)));
+ const mat=braid.clone();mat.color.set(col);mat.map=braid.map.clone();mat.map.repeat.set(20,1);
+ for(let i=0;i<n;i++){const c=new T.CatmullRomCurve3(pts.map(p=>V(p[0]+(i%4-(Math.min(n,4)-1)/2)*.035,p[1],p[2]+(i/4|0)*.035)));mesh(new T.TubeGeometry(c,80,n>1?.017:.04,8),mat,g)}
+ const dots=Array.from({length:7},()=>{const d=mesh(new T.SphereGeometry(.055,10,8),new T.MeshBasicMaterial({color:0x00a6ff,depthTest:false,toneMapped:false}),scene);d.renderOrder=9;d.visible=d.castShadow=false;return d});
+ P[id]={id,name,fn:'Menyalurkan daya atau data antar komponen.',spec,w:0,g,ends,curve,dots,on:true,cable:true,req:[]};cables.push(P[id])}
+cable('ac','Kabel Power AC','Stopkontak → PSU, 220 V',['psu'],[[-4.3,.32,-3],[-4,.08,-1.6],[-3,.07,0],[-2.7,.4,.3],[-2.23,.5,.3]],1,0xffffff);
+cable('atx','Kabel 24-pin ATX','PSU → Motherboard',['psu','mobo'],[[-.58,.65,-.4],[.3,.8,-.7],[.75,1.4,-.55],[.75,2.8,-.45],[.38,3.2,-.7]],8,0xffffff);
+cable('eps','Kabel 8-pin CPU/EPS','PSU → sudut kiri atas motherboard',['psu','mobo'],[[-.58,.65,-.55],[-.5,.9,-1.02],[-2.1,1.5,-1.02],[-2.15,4.2,-1.02],[-1.8,4.5,-.85],[-1.55,4.25,-.7]],4,0x99aacc);
+cable('pcie','Kabel 12VHPWR','PSU → GPU',['psu','gpu'],[[-.58,.65,.4],[.4,.85,.75],[.75,1.7,.85],[.55,2.45,.9],[.2,2.55,.55]],8,0xbbbbbb);
+cable('spwr','Kabel SATA Power','PSU → SSD SATA',['psu','sata'],[[-.58,.4,0],[.3,.45,.5],[1,.8,.75],[1.15,1.08,.45]],4,0xffaa88);
+cable('sdata','Kabel SATA Data','Motherboard → SSD SATA',['mobo','sata'],[[.42,1.85,-.8],[.8,1.65,-.5],[1.6,1.35,-.4],[1.6,1.08,-.05]],1,0xff3333);
+
+cable('hdmi','Kabel HDMI','GPU → Monitor',['gpu','mon'],[[-2.03,2.45,-.2],[-2.8,2.2,-.6],[-2.6,.3,-1.8],[.5,.06,-3],[4.8,.1,-3.3],[5.9,1,-2.7]],1,0x6688ff);
+
+/* Colokan dan kabel panel depan */
+const ink=new T.MeshStandardMaterial({color:0x08090b,roughness:.8});
+function plug(id,[x,y,z],w,h,cols,rows,text,color=0x1b1d21){const g=P[id].g;box(w,h,.13,new T.MeshStandardMaterial({color,roughness:.5}),g,x,y,z);
+ for(let i=0;i<cols;i++)for(let j=0;j<rows;j++)box(w/cols*.55,h/rows*.55,.012,ink,g,x-w/2+(i+.5)*w/cols,y-h/2+(j+.5)*h/rows,z+.067);
+ label([text],Math.max(w,.18),.055,g,x,y+h/2+.04,z+.07,'#fff')}
+const Z=[];const zoom=(name,id,pos,dir=[.15,.15,1],d=1.3)=>Z.push({name,id,pos:V(...pos),dir:V(...dir).normalize(),d});
+plug('atx',[.38,3.2,-.68],.14,.6,2,12,'ATX 24-pin');zoom('24-pin ATX (motherboard)','atx',[.38,3.2,-.68],[.4,.1,1],1.6);
+plug('eps',[-1.55,4.24,-.69],.36,.12,4,2,'CPU 8-pin');zoom('8-pin CPU/EPS','eps',[-1.55,4.24,-.69]);
+plug('pcie',[.2,2.55,.52],.34,.14,6,2,'12VHPWR');zoom('12VHPWR (GPU)','pcie',[.2,2.55,.52],[.3,.3,1]);
+plug('spwr',[1.15,1.09,.47],.34,.07,8,1,'SATA PWR');zoom('SATA Power','spwr',[1.15,1.09,.47],[.2,.6,1]);
+plug('sdata',[1.6,1.09,-.05],.18,.07,7,1,'SATA DATA');zoom('SATA Data','sdata',[1.6,1.09,-.05],[.3,.8,1]);
+plug('ac',[-2.3,.5,.3],.12,.24,1,3,'AC');zoom('AC di PSU','ac',[-2.3,.5,.3],[-1,.3,.6],1.8);zoom('AC di stopkontak','ac',[-4.3,.35,-3],[.3,.7,1],2);
+plug('hdmi',[-2.08,2.45,-.18],.18,.08,6,1,'HDMI');zoom('HDMI di GPU','hdmi',[-2.08,2.45,-.18],[-1,.2,.7],1.6);
+function header(id,name,spec,pos,w,cols,rows,text,color,from,ends=['mobo']){const [x,y,z]=pos;
+ cable(id,name,spec,ends,[from,[from[0],from[1],-.6],[(from[0]+x)/2,(from[1]+y)/2,-.5],[x,y-.02,z+.2],pos],1,color);P[id].dots.forEach(d=>d.material.color.set(0x00ff99));
+ plug(id,pos,w,.09,cols,rows,text,color);zoom(name,id,pos,[.1,.1,1],.9)}
+const F=[1.75,4.7,.7];
+header('pwrsw','PWR SW (tombol power)','Panel depan → pin PWR SW. Polaritas bebas.',[.2,1.47,-.72],.16,2,1,'PWR SW',0x2255cc,F);
+header('rst','RESET SW','Panel depan → pin RESET. Polaritas bebas.',[.2,1.3,-.72],.16,2,1,'RESET SW',0xcc3333,F);
+header('pled','Power LED + / −','Kaki + ke PLED+, perhatikan polaritas.',[-.1,1.47,-.72],.16,2,1,'PLED +  −',0x2f9e55,F);
+header('hled','HDD LED','Lampu aktivitas drive. Perhatikan polaritas.',[-.1,1.3,-.72],.16,2,1,'HDD LED',0xd08a20,F);
+header('usb','USB 3.0 depan','Header 19-pin, pasang sesuai takik.',[.38,2.35,-.72],.14,2,8,'USB 3.0',0x1f4fa8,F);
+header('audio','HD Audio depan','Header audio di pojok kiri bawah motherboard.',[-1.7,1.45,-.72],.24,5,2,'HD AUDIO',0x333a44,F);
+header('cfan','Kabel CPU_FAN','Kipas cooler → header CPU_FAN 4-pin.',[-.55,4.1,-.72],.16,4,1,'CPU_FAN',0x222222,[-.4,3.8,.1],['mobo','cooler']);
+header('sfan','Kabel SYS_FAN','Kipas depan → header SYS_FAN 4-pin.',[.3,1.75,-.72],.16,4,1,'SYS_FAN',0x444444,[2,2.8,-.2],['mobo','ffan']);
+
+/* Logika bongkar pasang */
+let power=false,flow=false,tm,hover=null,sel=null;
+const say=s=>{$('msg').textContent=s;$('msg').style.opacity=1;clearTimeout(tm);tm=setTimeout(()=>$('msg').style.opacity=0,3000)};
+let err=false;
+/* [komponen, gejala, penyebab dan solusi, membuat PC gagal menyala] */
+const FAULT=[
+['ac','Mati total','Kabel power AC lepas, stopkontak mati, atau sakelar PSU OFF. Periksa colokan.',1],
+['psu','Mati total','PSU tidak terpasang atau rusak. Pasang atau ganti PSU.',1],
+['mobo','Mati total','Motherboard tidak terpasang.',1],
+['atx','Tidak mau menyala','Kabel 24-pin ATX lepas atau longgar. Tekan sampai terkunci.',1],
+['eps','Kipas berputar, layar hitam','Kabel 8-pin CPU lepas, prosesor tidak mendapat daya.',1],
+['cpu','Tidak POST, layar hitam','Prosesor tidak terpasang. Periksa juga pin soket.',1],
+['cooler','Cepat panas lalu mati','Pendingin CPU tidak terpasang atau pasta termal kering.',1],
+['ram','Bunyi beep, layar hitam','Tidak ada RAM. Pasang minimal satu keping, bersihkan pin emasnya.',1],
+['gpu','Layar tidak tampil','Kartu grafis tidak terpasang atau kurang masuk ke slot PCIe.',1],
+['pcie','Layar tidak tampil','Kabel daya GPU lepas.',1],
+['hdmi','No Signal','Kabel HDMI lepas atau input monitor salah.',0],
+['m2','No bootable device','SSD sistem operasi tidak terbaca. Periksa SSD dan urutan boot BIOS.',0],
+['sata','Drive data hilang','SSD SATA tidak terpasang.',0],
+['spwr','Drive data hilang','Kabel daya SATA lepas.',0],
+['sdata','Drive data hilang','Kabel data SATA lepas.',0],
+['pwrsw','Tombol power tidak merespons','Kabel PWR SW lepas atau salah pin di header front panel.',1],
+['rst','Tombol reset mati','Kabel RESET SW lepas.',0],
+['pled','Lampu power mati','Kabel Power LED lepas atau polaritas terbalik.',0],
+['hled','Lampu HDD mati','Kabel HDD LED lepas atau terbalik.',0],
+['usb','USB depan mati','Header USB 3.0 lepas atau pin bengkok.',0],
+['audio','Audio depan mati','Kabel HD Audio lepas.',0],
+['cfan','CPU Fan Error','Kipas CPU tidak terhubung ke CPU_FAN.',0],
+['sfan','Kipas depan diam','Kabel SYS_FAN lepas.',0],
+['ffan','Suhu tinggi','Kipas depan tidak ada, udara dingin kurang.',0],
+['rfan','Suhu tinggi','Kipas belakang tidak ada, udara panas terjebak.',0]];
+const faults=()=>FAULT.filter(f=>f[0]=='ram'?!P.ram0.on&&!P.ram1.on:!P[f[0]].on);
+function screen(){const f=faults(),has=i=>f.some(x=>x[0]==i);let bg='#05070a',L=[];
+ if(err){bg='#8f1d1d';L=['GANGGUAN',...f.filter(x=>x[3]).slice(0,4).map(x=>x[1]+': '+P_name(x[0]))]}
+ else if(power){bg='#0b3d91';L=has('hdmi')?['No Signal']:has('m2')?['No bootable device','Periksa SSD M.2']:['SMKN KASOMALANG','Sistem berjalan normal',...f.slice(0,2).map(x=>'Peringatan: '+x[1])];if(has('hdmi'))bg='#05070a'}
+ sx.fillStyle=bg;sx.fillRect(0,0,1024,576);sx.fillStyle='#fff';sx.textAlign='center';
+ L.forEach((t,i)=>{sx.font=(i?'34':'bold 64')+'px sans-serif';sx.fillText(t,512,288+(i-(L.length-1)/2)*80,980)});st.needsUpdate=true}
+const P_name=i=>i=='ram'?'RAM':P[i].name;
+function diag(){const f=faults();$('diag').style.display='block';$('diag').innerHTML='<b>Diagnosa gangguan</b> (klik untuk menutup)'+(f.length?f.map(x=>`<p><b>${x[1]}</b> (${P_name(x[0])})<br>${x[2]}</p>`).join(''):'<p>Tidak ada gangguan.</p>')}
+const live=c=>c.on&&c.ends.every(e=>P[e].on&&Math.abs(P[e].t)<.001);
+const items=Object.values(P).filter(p=>p.id!='case'&&p.id!='mon');
+function toggle(id){const p=P[id];if(id=='case'||id=='mon')return show(p);sel=id;
+ if(power)return say('Matikan PC dulu sebelum membongkar atau memasang.');
+ if(id!='glass'&&id!='ac'&&id!='hdmi'&&P.glass.on)return say('Lepas panel kaca samping dulu.');
+ if(p.cable){const miss=p.ends.filter(e=>!P[e].on);if(miss.length)return say('Pasang dulu: '+miss.map(e=>P[e].name).join(', '));p.on=!p.on}
+ else if(p.on){const b=items.filter(q=>q.on&&q.req.includes(id));if(b.length)return say('Terhalang. Lepas dulu: '+b.map(q=>q.name).join(', '));p.on=false}
+ else{const m=p.req.filter(r=>!P[r].on);if(m.length)return say('Pasang dulu: '+m.map(r=>P[r].name).join(', '));p.on=true}
+ err=false;ui()}
+function show(p){if(!p)return;$('info').innerHTML=`<b style="font-size:15px">${p.name}</b><p>${p.fn}</p><p>${p.spec}${p.w?`<br>Daya: <b>${p.w} W</b>`:''}</p><b style="color:${p.on?'#0a8f4f':'#c4571a'}">${p.on?'Terpasang':'Dilepas'}</b>`}
+function ui(){$('list').innerHTML='';for(const p of items){const b=document.createElement('button');b.textContent=(p.on?'● ':'○ ')+p.name;b.className=p.on?'':'off';b.onclick=()=>{toggle(p.id);show(p)};$('list').append(b)}
+ $('watt').textContent='⚡ '+items.reduce((a,p)=>a+(p.on?p.w:0),0)+' W / 750 W';show(P[sel]);
+ $('pw').textContent=power?'Power OFF':'Power ON';$('pw').className=power?'on':'';$('fl').className=flow?'on':'';$('diag').style.display='none';screen()}
+function bulk(on){power=false;err=false;const order=['glass','gpu','cooler','cpu','ram0','ram1','m2','sata','ffan','rfan','psu','mobo'];if(on)order.reverse();
+ order.forEach((id,i)=>{if(P[id].on!=on){P[id].on=on;P[id].wait=i*.18}});cables.forEach(c=>c.on=on);ui()}
+$('ex').onclick=()=>bulk(false);$('as').onclick=()=>bulk(true);
+$('pw').onclick=()=>{if(!power){if(faults().some(x=>x[3])){err=true;screen();diag();return say('PC gagal menyala. Lihat diagnosa.')}if(items.some(p=>!p.cable&&p.on&&p.t>.001))return say('Tunggu perakitan selesai.')}power=!power;err=false;flow=power;ui()};
+$('fl').onclick=()=>{if(!power)return say('Nyalakan PC dulu agar listrik mengalir.');flow=!flow;ui()};
+
+$('dg').onclick=diag;$('diag').onclick=()=>$('diag').style.display='none';
+
+let fly=null;orb.addEventListener('start',()=>fly=null);
+const panel=$('kab');
+function menu(){panel.style.display=panel.style.display=='block'?'none':'block'}
+panel.innerHTML='<b>Menu kabel</b><button id="kx">Tampilan penuh</button>';
+for(const z of Z){const b=document.createElement('button');b.textContent='🔍 '+z.name;b.onclick=()=>{if(!power&&P.glass.on){P.glass.on=false;ui()}sel=z.id;orb.minDistance=.5;fly={p:z.pos.clone().addScaledVector(z.dir,z.d),t:z.pos};show(P[z.id])};panel.append(b)}
+$('km').onclick=menu;$('kx').onclick=()=>{orb.minDistance=4;fly={p:V(6,8,15),t:V(0,2,0)}};
+
+/* Raycast hover dan klik */
+const ray=new T.Raycaster(),ptr=new T.Vector2(),hl=new T.Box3Helper(new T.Box3(),0x1463ff);hl.visible=false;scene.add(hl);
+function hit(e){ptr.set(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2);ray.setFromCamera(ptr,cam);
+ for(const h of ray.intersectObjects(pick.filter(g=>g.visible),true)){let o=h.object;while(o&&!o.userData.id)o=o.parent;if(o)return o.userData.id}return null}
+let down=[0,0];const el=ren.domElement;
+el.onpointerdown=e=>down=[e.clientX,e.clientY];
+el.onpointermove=e=>{hover=hit(e);el.style.cursor=hover?'pointer':'grab';show(P[hover]||P[sel])};
+el.onpointerup=e=>{if(Math.hypot(e.clientX-down[0],e.clientY-down[1])<6){const id=hit(e);if(id){toggle(id);show(P[id])}}};
+
+/* Posisi di meja dihitung dari bounding box agar tidak menembus */
+for(const p of items.filter(p=>!p.cable)){p.q=new T.Quaternion().setFromEuler(new T.Euler(...p.rot));p.g.position.set(0,0,0);p.g.quaternion.copy(p.q);
+ const b=new T.Box3().setFromObject(p.g),c=b.getCenter(V());p.out=V(p.out.x-c.x,.02-b.min.y,p.out.z-c.z);p.g.position.copy(p.home);p.g.quaternion.identity();
+ p.path=new T.CubicBezierCurve3(p.home,p.home.clone().add(V(0,.3,4)),p.out.clone().add(V(0,4,0)),p.out)}
+
+const clock=new T.Clock(),I=new T.Quaternion();let spin=0,time=0;
+ren.setAnimationLoop(()=>{const dt=Math.min(clock.getDelta(),.05);time+=dt;
+ for(const p of items){if(p.cable)continue;if(p.wait>0){p.wait-=dt;continue}
+  const goal=p.on?0:1;if(p.t!==goal){p.t=T.MathUtils.clamp(p.t+(goal?dt:-dt)/1.1,0,1);const e=p.t*p.t*(3-2*p.t);p.path.getPoint(e,p.g.position);p.g.quaternion.slerpQuaternions(I,p.q,e)}}
+ spin+=((power?14:0)-spin)*dt*1.5;
+ for(const r of rotors)r.rot.rotation.z-=(P[r.id].on&&!(r.id=='cooler'&&!P.cfan.on)&&!(r.id=='ffan'&&!P.sfan.on)?spin:0)*dt;
+ leds.forEach((m,i)=>m.emissiveIntensity+=((power?1.6+Math.sin(time*2+i)*.5:0)-m.emissiveIntensity)*dt*4);
+ for(const c of cables){c.g.visible=live(c);c.dots.forEach((d,i)=>{d.visible=power&&flow&&c.g.visible;if(d.visible)c.curve.getPointAt((time*.45+i/7)%1,d.position)})}
+ const h=P[hover];hl.visible=!!h&&hover!='case'&&h.g.visible;if(hl.visible)hl.box.setFromObject(h.g);
+ if(fly){const k=1-Math.exp(-dt*4);cam.position.lerp(fly.p,k);orb.target.lerp(fly.t,k);if(cam.position.distanceTo(fly.p)<.02)fly=null}
+ orb.update();ren.render(scene,cam)});
+addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();ren.setSize(innerWidth,innerHeight)});
+ui();say('Klik komponen untuk melepas atau memasang.');
+</script></body></html>
