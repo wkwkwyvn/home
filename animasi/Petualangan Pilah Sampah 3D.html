@@ -1,159 +1,133 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="id"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Petualangan Pilah Sampah 3D</title>
-<meta name="claude:search" content="Game edukasi 3D memilah sampah organik, anorganik, dan B3 untuk siswa. Pemain menyeret sampah ke tong berwarna bersama Bima, Naya, dan Raka.">
+<title>Pilah Sampah SMKN Kasomalang</title>
+<meta name="claude:search" content="Game cerita voxel 3D tentang pilah sampah di SMKN Kasomalang. Lima siswa jajan di kantin, lalu pemain membantu memilih tong organik, anorganik, atau B3. Kamera bisa digeser.">
 <style>
-html,body{margin:0;height:100%;overflow:hidden;background:#bfe6ff;font-family:system-ui,sans-serif;color:#17324a}
-canvas{display:block;touch-action:none}
-.p{position:fixed;background:#fffffff0;border-radius:16px;box-shadow:0 6px 24px #0003;padding:12px 16px;box-sizing:border-box}
-#nav{position:fixed;top:calc(8px + env(safe-area-inset-top,0px));left:8px;right:8px;z-index:10;display:flex;align-items:center;justify-content:space-between;gap:8px;background:#fffffff0;border-radius:16px;box-shadow:0 6px 24px #0003;padding:8px 14px;box-sizing:border-box;flex-wrap:wrap}
-.nav-brand{font-weight:800;font-size:.95rem;color:#17324a;text-decoration:none}
-.nav-links{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.nav-links a{text-decoration:none;font-size:.85rem;font-weight:700;color:#17324a;padding:6px 11px;border-radius:999px;background:#1976d214;transition:background .15s}
-.nav-links a:hover,.nav-links a.active{background:#1976d2;color:#fff}
-#top{top:calc(62px + env(safe-area-inset-top,0px));left:8px;right:8px;display:flex;justify-content:space-between;gap:8px;font-weight:700;align-items:center}
-#say{left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px));max-width:640px;margin:auto;text-align:center}
-#pop{left:50%;top:26%;transform:translate(-50%,0);width:min(90%,420px);text-align:center;display:none;border:4px solid #2e9e55}
-#mid{left:50%;top:52%;transform:translate(-50%,-50%);width:min(92%,460px);max-height:80%;overflow:auto;display:none;text-align:left}
-#tag{display:none;pointer-events:none;transform:translate(-50%,-170%);white-space:nowrap;padding:6px 10px}
-button{font:700 16px system-ui;border:0;border-radius:99px;padding:11px 20px;background:#1976d2;color:#fff;margin:6px 4px 0;cursor:pointer}
-#snd{margin:0;padding:6px 12px}
-@media (max-width:520px){
-  #top{top:calc(98px + env(safe-area-inset-top,0px))}
-}
-</style></head><body>
-<nav id="nav" aria-label="Navigasi Utama">
-  <a href="index.html" class="nav-brand">WkwkWyvern</a>
-  <div class="nav-links">
-    <a href="beranda.html">Kembali</a>
-  </div>
-</nav>
-<div class="p" id="top"><span id="stage">Petualangan Pilah Sampah</span><span id="info">Skor 0</span><button id="snd">🔊</button></div>
-<div class="p" id="say"></div><div class="p" id="pop"></div><div class="p" id="mid"></div><div class="p" id="tag"></div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+:root{--bg:#dff0fa;--card:#fffdf4;--ink:#24202e;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#141b2d;--card:#252a36;--ink:#f2f0e8;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#141b2d;--card:#252a36;--ink:#f2f0e8;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,sans-serif}
+main{max-width:640px;margin:auto;padding:8px;text-align:center}
+#c{height:66vh;min-height:420px;border:3px solid var(--ink);border-radius:14px;overflow:hidden;touch-action:pan-y;cursor:grab}canvas{display:block}
+#teks{background:var(--card);border:3px solid var(--ink);border-radius:12px;padding:10px;margin:8px 0;min-height:92px}
+#aksi{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+button{font:700 1rem system-ui;cursor:pointer;border:3px solid var(--ink);border-radius:10px;padding:12px 10px;background:var(--card);color:var(--ink);box-shadow:0 4px 0 #0005}
+.t{flex:1;color:#fff}
+</style></head><body><main>
+<div id="c" role="img" aria-label="Halaman sekolah. Geser untuk memutar kamera."></div>
+<div id="teks" aria-live="polite"></div><div id="aksi"></div>
+<p><button id="sb">🔊 Suara: nyala</button></p>
+</main><script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-const T=THREE,$=id=>document.getElementById(id);
-const R=new T.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;R.outputEncoding=T.sRGBEncoding;document.body.prepend(R.domElement);
-const S=new T.Scene();S.background=new T.Color('#bfe6ff');
-const C=new T.PerspectiveCamera(45,1,.1,100);
-function size(){R.setSize(innerWidth,innerHeight);C.aspect=innerWidth/innerHeight;const d=Math.max(11,4.6/(.414*C.aspect));C.position.set(0,d*.42,d*.93);C.lookAt(0,1.2,0);C.updateProjectionMatrix()}
-addEventListener('resize',size);size();
-S.add(new T.HemisphereLight('#fff','#8a7a66',.75));
-const L=new T.DirectionalLight('#fff0d8',.85);L.position.set(5,10,6);L.castShadow=true;L.shadow.mapSize.set(1024,1024);Object.assign(L.shadow.camera,{left:-9,right:9,top:9,bottom:-9});L.shadow.bias=-.0005;S.add(L);
-const mat=(c,k='plastik')=>new T.MeshStandardMaterial({color:new T.Color(c).convertSRGBToLinear(),map:G[k],bumpMap:G[k],bumpScale:{kain:.025,rambut:.05,kulit:.008,jeruk:.05,roti:.06,dinding:.03}[k]||.012,roughness:{plastik:.4,kulit:.7,logam:.25}[k]||.8,metalness:k=='logam'?.5:0});
-function mesh(g,c,x=0,y=0,z=0,p=S){const m=new T.Mesh(g,c.isMaterial?c:mat(c));m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;p.add(m);return m}
-const box=(w,h,d)=>new T.BoxGeometry(w,h,d),cyl=(a,b,h,n=24)=>new T.CylinderGeometry(a,b,h,n),ball=r=>new T.SphereGeometry(r,24,16);
-function tex(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'));const t=new T.CanvasTexture(c);t.encoding=T.sRGBEncoding;t.anisotropy=8;return t}
-// Tekstur detail prosedural (abu terang, dikalikan warna objek)
-function grain(k,rx=1,ry=1){const t=tex(512,512,g=>{const R_=Math.random,dot=(n,a,b,z)=>{for(let i=0;i<n;i++){const v=a+R_()*(b-a)|0;g.fillStyle=`rgb(${v},${v},${v})`;g.beginPath();g.arc(R_()*512,R_()*512,.5+R_()*z,0,7);g.fill()}};
-g.fillStyle='#ececec';g.fillRect(0,0,512,512);
-if(k=='kain'){for(let i=0;i<512;i+=6){g.fillStyle='#0000001c';g.fillRect(i,0,3,512);g.fillStyle='#ffffff55';g.fillRect(0,i,512,3)}dot(2500,190,255,1.5)}
-else if(k=='rambut'){for(let i=0;i<1400;i++){const x=R_()*512,y=R_()*512,v=110+R_()*145|0;g.strokeStyle=`rgb(${v},${v},${v})`;g.lineWidth=1+R_()*2;g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x+12,y+30,x+R_()*10,y+70);g.stroke()}}
-else if(k=='jeruk')dot(5000,165,255,4);
-else if(k=='roti'){dot(3500,160,255,5);dot(150,120,170,9)}
-else if(k=='kulit')dot(4000,222,250,2);
-else if(k=='logam'){for(let i=0;i<512;i+=2){const v=180+R_()*75|0;g.fillStyle=`rgb(${v},${v},${v})`;g.fillRect(0,i,512,2)}}
-else if(k=='dinding')dot(12000,205,255,2.5);
-else dot(6000,210,255,1.8)});t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(rx,ry);return t}
-const G={plastik:grain('plastik',2,2),kain:grain('kain',2,2),rambut:grain('rambut',2,1),kulit:grain('kulit'),jeruk:grain('jeruk'),roti:grain('roti'),logam:grain('logam'),dinding:grain('dinding',8,2)};
-// Lorong sekolah
-const ft=tex(512,512,g=>{for(let i=0;i<64;i++){g.fillStyle=(i+(i>>3))%2?'#e8d9bd':'#d9c5a0';g.fillRect(i%8*64,(i>>3)*64,62,62)}for(let i=0;i<9000;i++){g.fillStyle=['#ffffff90','#8a6f4d55','#5a4a3830'][i%3];g.fillRect(Math.random()*512,Math.random()*512,2,2)}});
-mesh(box(30,.2,24),new T.MeshStandardMaterial({map:ft,roughness:.5}),0,-.1,0);
-mesh(box(30,7,.3),mat('#fff1cf','dinding'),0,3.5,-6);mesh(box(30,1.2,.1),mat('#3b8d99','dinding'),0,.6,-5.8);
-for(let x=-10;x<=10;x+=4){mesh(box(2.4,2,.1),'#8fd3ff',x,3.7,-5.8);mesh(box(.1,2,.15),'#fff',x,3.7,-5.75);mesh(box(.35,7,.35),'#d9774b',x+2,3.5,-5.6)}
-// Tong sampah
-function label(a,b,c){return new T.MeshBasicMaterial({map:tex(256,192,g=>{g.fillStyle='#fff';g.fillRect(0,0,256,192);g.textAlign='center';g.font='80px system-ui';g.fillText(a,128,95);g.fillStyle=c;g.font='bold 34px system-ui';g.fillText(b,128,160)})})}
-const bins=[['org','ORGANIK','🍃','#2e9e55',-2.9],['anorg','ANORGANIK','♻️','#e3a600',0],['b3','B3 / BIO','⚠️','#d33a2c',2.9]].map(([k,n,ic,c,x])=>{
-const g=new T.Group();g.position.set(x,0,0);S.add(g);
-const body=mesh(cyl(.95,.78,1.8,32),c,0,.9,0,g);mesh(new T.PlaneGeometry(1.3,.98),label(ic,n,c),0,.95,.97,g);
-[.12,1.68].forEach(y=>mesh(new T.TorusGeometry(.79+y*.093,.05,8,40),c,0,y,0,g).rotation.x=1.571);for(let a=.9;a<5.5;a+=.38)mesh(box(.07,1.35,.07),c,Math.sin(a)*.87,.92,Math.cos(a)*.87,g);[-.5,.5].forEach(a=>mesh(cyl(.17,.17,.16),mat('#222','kain'),a,.17,-.7,g).rotation.z=1.571);const lid=new T.Group();lid.position.set(0,1.85,-.95);g.add(lid);mesh(cyl(1.02,1.02,.16,32),c,0,0,.95,lid);mesh(cyl(.6,.8,.14,32),c,0,.13,.95,lid);mesh(box(.5,.09,.16),mat('#333'),0,.24,.95,lid);
-const hit=mesh(box(2.5,3.4,2.2),new T.MeshBasicMaterial({visible:false}),0,1.6,0,g);
-return{k,n,c,g,body,lid,hit,open:0,blink:0}});
-// Karakter
-function kid(name,shirt,x,hair){const g=new T.Group();g.position.set(x,0,-2.2);S.add(g);
-const legs=[-.25,.25].map(a=>mesh(cyl(.16,.16,1,12),mat('#34456b','kain'),a,.5,0,g));
-legs.forEach(l=>mesh(box(.3,.16,.5),mat('#2a2a2e'),0,-.45,.1,l));mesh(cyl(.42,.55,1.25,32),mat(shirt,'kain'),0,1.6,0,g);mesh(box(.3,.12,.06),mat('#fff','kain'),0,2.14,.43,g);[1.9,1.65,1.4].forEach(y=>mesh(ball(.04),'#fff',0,y,.56-(2.22-y)*.0-(y-1.4)*.09,g));mesh(ball(.55),mat('#f0bd92','kulit'),0,2.75,0,g);mesh(ball(.07),mat('#e8ad84','kulit'),0,2.66,.55,g);mesh(new T.TorusGeometry(.14,.022,8,20,3.14),'#8c3b32',0,2.55,.5,g).rotation.z=3.14;
-mesh(new T.SphereGeometry(.59,24,16,0,6.3,0,1.25),mat(hair,'rambut'),0,2.8,-.03,g);
-[-.18,.18].forEach(a=>mesh(ball(.065),'#222',a,2.78,.52,g));
-[-.6,.6].forEach(a=>mesh(cyl(.12,.12,1,10),mat(shirt,'kain'),a,1.65,.1,g).rotation.z=a*.6);[-.9,.9].forEach(a=>mesh(ball(.13),mat('#f0bd92','kulit'),a,1.23,.1,g));
-const t=new T.Sprite(new T.SpriteMaterial({map:tex(256,80,c=>{c.fillStyle='#fff';c.fillRect(0,0,256,80);c.fillStyle='#17324a';c.font='bold 44px system-ui';c.textAlign='center';c.fillText(name,128,55)})}));t.scale.set(1.1,.34,1);t.position.y=3.65;g.add(t);
-return{g,legs}}
-const kids={Naya:kid('Naya','#4caf6e',-1.5,'#2b1a12'),Bima:kid('Bima','#2f86d6',1.5,'#111'),Raka:kid('Raka','#e8703a',4.3,'#3a2415')};
-
-// Meja kayu
-const wt=tex(512,256,g=>{g.fillStyle='#b77b45';g.fillRect(0,0,512,256);g.strokeStyle='#8a5529';for(let i=0;i<60;i++){g.beginPath();g.moveTo(0,i*5);g.bezierCurveTo(170,i*5+9,340,i*5-9,512,i*5);g.stroke()}});
-const table=mesh(box(7.6,.2,2),new T.MeshStandardMaterial({map:wt,roughness:.55}),0,.55,3);table.visible=false;
-// Sampah
-function make(shape){const g=new T.Group(),m=(a,b,x,y,z)=>mesh(a,b,x,y,z,g);
-if(shape=='pisang'){for(let i=0;i<4;i++){const p=m(cyl(.05,.14,.75,8),mat('#f5d23b','jeruk'),0,0,0);p.rotation.z=i*1.57+.8;p.position.set(Math.cos(i*1.57+2.37)*.25,Math.sin(i*1.57+2.37)*.25,0)}m(ball(.12),mat('#8a6a1f','roti'));for(let i=0;i<9;i++)m(ball(.025),'#6b4a12',Math.cos(i*.7)*.3,Math.sin(i*.7)*.3,.1)}
-if(shape=='bakso'){m(cyl(.45,.3,.25),'#eee');[-.18,.18,0].forEach((x,i)=>m(ball(.17),mat('#9b6b50','roti'),x,.18+(i>1)*.15,0))}
-if(shape=='botol'){const c=new T.MeshStandardMaterial({color:'#7fd0f5',transparent:true,opacity:.75,roughness:.15});m(cyl(.22,.22,.7),c);m(cyl(.09,.2,.2),c,0,.45,0);m(cyl(.1,.1,.1),'#1565c0',0,.6,0);m(cyl(.23,.23,.22),'#fff')}
-if(shape=='snack'){m(box(.6,.75,.18),new T.MeshStandardMaterial({roughness:.3,metalness:.25,map:tex(256,320,c=>{c.fillStyle='#d8489a';c.fillRect(0,0,256,320);for(let i=-320;i<256;i+=50){c.fillStyle='#ffffff30';c.save();c.translate(i,0);c.rotate(-.5);c.fillRect(0,0,18,600);c.restore()}c.fillStyle='#ffe066';c.textAlign='center';c.font='bold 62px system-ui';c.fillText('KRIUK!',128,100);c.font='90px system-ui';c.fillText('🥔',128,240)})}));m(box(.64,.1,.05),'#ddd',0,.4,0);}
-if(shape=='baterai'){m(cyl(.18,.18,.65),mat('#444','logam'));m(cyl(.185,.185,.2),mat('#e07b1f','logam'),0,.2,0);m(cyl(.07,.07,.1),mat('#ddd','logam'),0,.37,0)}
-if(shape=='plaster'){const p=m(box(.9,.3,.08),mat('#e8b98c','kain'));p.rotation.z=.5;m(box(.26,.22,.12),'#fff').rotation.z=.5;m(ball(.07),'#b3261e',0,0,.08)}
-if(shape=='jeruk'){m(new T.SphereGeometry(.4,20,12,0,6.3,1.57,1.57),new T.MeshStandardMaterial({color:'#ff9416',side:2,map:G.jeruk,bumpMap:G.jeruk,bumpScale:.04}),0,.15,0);m(ball(.07),'#3c7a2a',0,-.25,0)}
-if(shape=='gelas'){m(cyl(.3,.2,.65),new T.MeshStandardMaterial({color:'#cfefff',transparent:true,opacity:.7}));m(cyl(.31,.31,.05),'#fff',0,.34,0);m(cyl(.03,.03,.6),'#e53935',.08,.55,0).rotation.z=-.2}
-if(shape=='roti'){m(box(.6,.45,.25),mat('#c98b45','roti'));m(box(.48,.33,.27),mat('#f3d9a4','roti'))}
-g.scale.setScalar(1.15);return g}
-const D={pisang:['Kulit Pisang — Sisa Makanan','org'],bakso:['Sisa Bakso — Sisa Makanan','org'],botol:['Botol Plastik','anorg'],snack:['Bungkus Snack','anorg'],baterai:['Baterai Bekas','b3'],plaster:['Plaster Bekas Luka','b3'],jeruk:['Kulit Jeruk','org'],roti:['Sisa Roti','org'],gelas:['Gelas Plastik','anorg'],kancing:['Baterai Kancing','b3'],kasa:['Kasa Bekas Luka','b3']};
-const tips={org:'Tepat! Sampah organik berasal dari bahan alami dan mudah membusuk menjadi kompos.',anorg:'Hebat! Plastik, kaleng, dan kemasan anorganik tidak mudah terurai alami, jadi perlu dipilah untuk didaur ulang.',b3:'Kerja bagus! Baterai (B3) dan limbah bekas luka tidak boleh dicampur karena berbahaya atau mencemari.'};
-const hint={org:'Sampah ini dari bahan alami. Coba cari tong Organik!',anorg:'Plastik tidak bisa membusuk seperti sisa makanan. Masukkan ke tong anorganik ya!',b3:'Hati-hati! Baterai dan limbah bekas luka punya risiko bahaya. Pilih tong khusus B3 / Bio!'};
-const scenes=[
-{who:'Naya',t:'Adegan 2: Organik',say:'Kulit buah dan sisa makanan ini bisa diolah jadi pupuk kompos kalau masuk ke tong organik!',items:['pisang','bakso']},
-{who:'Bima',t:'Adegan 3: Anorganik',say:'Botol minum dan bungkus jajanan ini harus masuk ke anorganik supaya bisa diproses lebih lanjut.',items:['botol','snack']},
-{who:'Raka',t:'Adegan 4: B3 / Bio',say:'Kakiku tadi tergores ranting. Baterai bekas dan plaster bekas luka harus dibuang ke tempat khusus B3/Bio agar aman untuk semua.',items:['baterai','plaster']},
-{t:'Adegan 5: Tantangan Cepat',say:'Pilah keenam sampah di meja. Santai saja, tidak perlu buru-buru!',items:['jeruk','gelas','snack','roti','kancing','kasa']}];
-// Audio & narasi
-let ac,mute=false;
-function beep(...f){if(mute)return;ac=ac||new AudioContext();f.forEach((h,i)=>{const o=ac.createOscillator(),v=ac.createGain(),t=ac.currentTime+i*.1;o.frequency.value=h;v.gain.setValueAtTime(.12,t);v.gain.exponentialRampToValueAtTime(.001,t+.2);o.connect(v).connect(ac.destination);o.start(t);o.stop(t+.2)})}
-function voice(s){if(!window.speechSynthesis)return;speechSynthesis.cancel();if(mute)return;const u=new SpeechSynthesisUtterance(s);u.lang='id-ID';speechSynthesis.speak(u)}
-function talk(who,s){$('say').innerHTML=`<b>${who}:</b> ${s}`;voice(s)}
-$('snd').onclick=()=>{mute=!mute;$('snd').textContent=mute?'🔇':'🔊';if(mute&&window.speechSynthesis)speechSynthesis.cancel()};
-let items=[],idx=-1,score=0,wrong=0,time=60,sel=null,drag=false,hover=null,popT,walk=3,sparks=[];
-function pop(title,msg,ok){const p=$('pop');p.innerHTML=`<h3 style="margin:0">${title}</h3>${msg}`;p.style.borderColor=ok?'#2e9e55':'#e3a600';p.style.display='block';clearTimeout(popT);popT=setTimeout(()=>p.style.display='none',4200)}
-function load(i){idx=i;const s=scenes[i];$('stage').textContent=s.t;items.forEach(o=>S.remove(o.g));sel=null;table.visible=i==3;time=60;
-items=s.items.map((k,n)=>{const key=D[k]?k:'snack',g=make({kancing:'baterai',kasa:'plaster'}[k]||k);if(k=='kancing')g.scale.set(1.5,.5,1.5);const six=i==3;g.position.set(six?(n-2.5)*1.25:(n-.5)*2.6,six?1.15:1.3,3);S.add(g);return{g,home:g.position.clone(),name:D[key][0],cat:D[key][1]}});
-for(const n in kids)kids[n].g.position.z=n==s.who?-2.4:-2.9;
-talk(s.who||'Narator',s.say);status()}
-function status(){$('info').textContent=`Skor ${score}`+(idx==3?` · ⏱ ${time>0?Math.ceil(time):'santai'}`:'')}
-function panel(h){$('mid').innerHTML=h;$('mid').style.display='block'}
-function start(){score=wrong=0;$('mid').style.display='none';$('say').style.display='block';load(0)}
-function intro(){$('say').style.display='none';items.forEach(o=>S.remove(o.g));items=[];idx=-1;walk=0;table.visible=false;$('stage').textContent='Adegan 1: Selesai Jajan';
-const s='Wah, seru sekali jalan-jalan dan jajan hari ini! Tapi sebelum kembali ke kelas, ada tugas penting: membuang sampah sesuai jenisnya. Yuk, bantu Bima, Naya, dan Raka memilah sampah mereka!';
-panel(`<p>${s}</p><button onclick="voice('${s}')">🔊 Dengar Narator</button><button onclick="start()">Mulai Pilah Sampah</button>`)}
-function learn(){panel(`<h3>Jenis Sampah</h3><p>🍃 <b>Organik:</b> sisa makanan, kulit buah, daun. Bisa jadi kompos.</p><p>♻️ <b>Anorganik:</b> plastik, kaleng, kemasan. Dipilah untuk didaur ulang.</p><p>⚠️ <b>B3 / Bio:</b> baterai, kasa dan plaster bekas luka. Jangan dicampur.</p><button onclick="intro()">Main Lagi</button>`)}
-function finish(){idx=4;$('pop').style.display=$('say').style.display='none';walk=0;table.visible=false;
-panel(`<h2>🎉 Luar biasa!</h2><p><b>Skor ${score}</b> · salah coba ${wrong}×</p><ul><li>Organik mudah membusuk dan bisa jadi kompos.</li><li>Anorganik dipilah untuk didaur ulang.</li><li>B3 / Bio dipisahkan karena berisiko.</li></ul><button onclick="intro()">Main Lagi</button><button onclick="learn()">Pelajari Lagi Jenis Sampah</button>`);
-voice('Luar biasa! Dengan memilah sampah organik, anorganik, dan B3 atau bio, sekolah kita tetap bersih, aman, dan ramah lingkungan. Sampai jumpa di petualangan belajar berikutnya!')}
-// Interaksi
-const ray=new T.Raycaster(),ptr=new T.Vector2(),plane=new T.Plane(),hitP=new T.Vector3(),nrm=new T.Vector3();
-function aim(e){ptr.set(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2);ray.setFromCamera(ptr,C)}
-const binAt=()=>{const h=ray.intersectObjects(bins.map(b=>b.hit))[0];return h&&bins.find(b=>b.hit==h.object)};
-const cv=R.domElement;
-cv.onpointerdown=e=>{aim(e);const o=items.find(o=>!o.done&&ray.intersectObject(o.g,true).length);
-if(o){sel=o;drag=true;cv.setPointerCapture(e.pointerId);C.getWorldDirection(nrm);plane.setFromNormalAndCoplanarPoint(nrm,o.g.position);beep(520)}
-else if(sel){const b=binAt();if(b)place(sel,b)}};
-cv.onpointermove=e=>{if(!drag)return;aim(e);if(ray.ray.intersectPlane(plane,hitP))sel.g.position.copy(hitP);hover=binAt()};
-cv.onpointerup=cv.onpointercancel=e=>{if(!drag)return;drag=false;aim(e);const b=binAt();hover=null;if(b)place(sel,b);else sel.g.position.copy(sel.home)};
-function place(o,b){sel=null;if(o.done)return;
-if(o.cat!=b.k){wrong++;b.blink=1.2;o.g.position.copy(o.home);beep(300,220);return pop('Coba Periksa Lagi',hint[o.cat])}
-o.done=true;score+=10;S.remove(o.g);b.open=1.4;beep(523,659,784);pop(`${{org:'🍃',anorg:'♻️',b3:'🛡️'}[b.k]} Tepat! (${b.n})`,tips[b.k],true);status();
-for(let i=0;i<24;i++){const m=mesh(box(.14,.14,.03),b.c,b.g.position.x,2,0);sparks.push({m,v:new T.Vector3(Math.random()*4-2,Math.random()*4+1,Math.random()*3-1),l:1.2})}
-const at=idx;if(items.every(x=>x.done))setTimeout(()=>{if(idx!=at)return;at<3?load(at+1):finish()},2600)}
-const clock=new T.Clock();let t=0;
-R.setAnimationLoop(()=>{const d=Math.min(clock.getDelta(),.05);t+=d;
-if(walk<3)walk+=d;const w=Math.min(walk/3,1);
-if(idx<0||idx==4){let i=0;for(const n in kids){const k=kids[n],x=(i++)*2.9-1.45;k.g.position.x=x;k.g.position.z=-5+w*2.3;k.legs.forEach((l,j)=>l.rotation.x=w<1?Math.sin(t*9+j*3.14)*.5:0);k.g.position.y=idx==4&&w==1?Math.abs(Math.sin(t*4+i))*.2:0}}
-else{for(const n in kids){const k=kids[n];k.g.position.y=n==scenes[idx].who?Math.abs(Math.sin(t*3))*.12:0;k.legs.forEach(l=>l.rotation.x=0)}}
-if(idx==3&&time>0){time-=d;status()}
-items.forEach((o,i)=>{if(o.done)return;o.g.rotation.y=Math.sin(t+i)*.5;if(o!=sel)o.g.position.y=o.home.y+Math.sin(t*2+i)*.08});
-bins.forEach(b=>{b.open=Math.max(0,b.open-d);b.blink=Math.max(0,b.blink-d);b.lid.rotation.x+=((b.open>0?-1.7:0)-b.lid.rotation.x)*d*9;b.g.scale.setScalar(b==hover?1.1:1);b.body.material.emissive.setScalar(b.blink>0&&Math.sin(t*14)>0?.25:0)});
-sparks=sparks.filter(s=>{s.l-=d;s.v.y-=6*d;s.m.position.addScaledVector(s.v,d);s.m.rotation.x+=d*6;if(s.l<=0){S.remove(s.m);s.m.geometry.dispose();s.m.material.dispose()}return s.l>0});
-const tg=$('tag');if(sel){const v=sel.g.position.clone().project(C);tg.textContent=sel.name;tg.style.display='block';tg.style.left=(v.x+1)/2*innerWidth+'px';tg.style.top=(1-v.y)/2*innerHeight+'px'}else tg.style.display='none';
-R.render(S,C)});
-intro();
+const $=i=>document.getElementById(i),el=$('c');
+if(!window.THREE){$('teks').textContent='Adegan 3D gagal dimuat. Periksa koneksi internet lalu buka ulang.';throw 0}
+const R=new THREE.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;el.append(R.domElement);
+const sc=new THREE.Scene();sc.background=new THREE.Color('#a8dcf5');sc.fog=new THREE.Fog('#a8dcf5',28,60);
+const cam=new THREE.PerspectiveCamera(45,1,.1,100);
+sc.add(new THREE.HemisphereLight('#dceeff','#6a5a48',.65));
+const sun=new THREE.DirectionalLight('#fff0cc',.85);sun.position.set(7,14,9);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+Object.assign(sun.shadow.camera,{left:-16,right:16,top:16,bottom:-16});sun.shadow.bias=-.0005;sc.add(sun);
+function tex(warna,rx=1,ry=1,garis){const c=document.createElement('canvas');c.width=c.height=32;const g=c.getContext('2d');g.fillStyle=warna;g.fillRect(0,0,32,32);
+for(let i=0;i<260;i++){g.fillStyle=Math.random()<.5?'#ffffff1c':'#0000001c';g.fillRect(Math.random()*32|0,Math.random()*32|0,2,2)}
+if(garis){g.fillStyle='#0003';for(let y=0;y<32;y+=garis){g.fillRect(0,y,32,1);for(let x=(y/garis%2)*8;x<32;x+=16)g.fillRect(x,y,1,garis)}}
+const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry);t.magFilter=THREE.NearestFilter;return t}
+const M={},mat=c=>M[c]||(M[c]=new THREE.MeshLambertMaterial({map:tex(c)}));
+function box(w,h,d,c,x,y,z,parent=sc){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),typeof c=='string'?mat(c):c);m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;parent.add(m);return m}
+const pola=(c,rx,ry,g)=>new THREE.MeshLambertMaterial({map:tex(c,rx,ry,g)});
+function label(t,bg,w,parent,x,y,z){const c=document.createElement('canvas');c.width=512;c.height=96;const g=c.getContext('2d');g.fillStyle=bg;g.fillRect(0,0,512,96);g.fillStyle='#fff';g.font='bold 52px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText(t,256,50,490);
+const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c)}));s.scale.set(w,w*96/512,1);s.position.set(x,y,z);parent.add(s);return s}
+// halaman sekolah
+box(60,1,40,pola('#5f9e48',30,20),0,-.52,-4);box(16,1,14,pola('#b9ab97',8,7,8),0,-.5,0);
+box(20,6,3,pola('#f1dfb4',8,3,8),0,3,-12);box(21,.5,4,pola('#b4452f',12,1,6),0,6.2,-12);box(5,2,3.2,'#e8d29c',0,7.4,-12);
+for(let x=-8.5;x<=8.5;x+=2.4)for(const y of[1.7,4.2]){if(Math.abs(x)<2&&y<3)continue;box(1.4,1.4,.2,'#7a5236',x,y,-10.45);box(1.15,1.15,.22,'#7cc0e0',x,y,-10.43)}
+box(1.8,2.6,.2,'#6b4428',0,1.3,-10.45);label('SMKN KASOMALANG','#1c5c3a',7,sc,0,5.4,-10.2);
+box(.12,6,.12,'#999999',6,3,-6);const bendera=[box(1.5,.45,.05,'#d32222',6.8,5.75,-6),box(1.5,.45,.05,'#f4f4f4',6.8,5.3,-6)];
+for(const[x,z]of[[-9,-7],[9,-7],[-9,1],[9,1]]){box(.6,2.4,.6,'#7a5236',x,1.2,z);box(2.4,1.6,2.4,'#3f8a3a',x,3,z);box(1.6,1,1.6,'#4f9c45',x,4.3,z)}
+for(const x of[-2.2,2.2])box(.3,1,.3,'#7a5236',-6+x,1.6,-4.5);box(5,1.1,1.2,'#96643c',-6,.55,-4);
+for(let i=0;i<8;i++)box(.66,.2,2,i%2?'#ffffff':'#d8473a',-8.3+i*.66,2.5,-4.2);
+for(let i=0;i<6;i++)box(.4,.5,.4,['#e6503c','#f5b428','#5aaa50','#965abe'][i%4],-8+i*.8,1.35,-3.8);label('KANTIN','#96643c',2.4,sc,-6,3.3,-3.6);
+const BIN=[{n:'ORGANIK',c:'#23843f',d:'Sisa makhluk hidup yang bisa membusuk, contohnya kulit buah dan sisa nasi. Bisa jadi kompos.'},
+{n:'ANORGANIK',c:'#c48a00',d:'Sulit terurai, contohnya botol plastik, bungkus jajan, dan kaleng minuman. Bisa didaur ulang.'},
+{n:'B3',c:'#c22f2f',d:'Bahan Berbahaya dan Beracun, contohnya baterai dan lampu neon. Jangan dicampur sampah lain.'}];
+BIN.forEach((b,i)=>{b.x=(i-1)*2.4;box(1.2,1.4,1,b.c,b.x,.7,-3);box(1.35,.18,1.15,b.c,b.x,1.5,-3);box(.5,.12,.1,'#222222',b.x,1.15,-2.47);label(b.n,b.c,1.9,sc,b.x,2.15,-3)});
+const S=[['Gugun',0,'kulit pisang',0,'#f5d232'],['Egi',0,'botol plastik',1,'#82cdeb'],['Sri',1,'kulit jeruk',0,'#f58c1e'],['Rian',0,'bungkus ciki',1,'#e63c32'],['Didin',0,'baterai kipas mini',2,'#55555c'],['Jeri',0,'botol plastik',1,'#82cdeb'],['Zaenal',0,'kulit pisang',0,'#f5d232']]
+.map(([nama,cewe,brg,benar,warna],i)=>{const o=new THREE.Group();sc.add(o);const G='#1c5c3a',K='#e8b48c';
+const sendi=(x,y)=>{const j=new THREE.Group();j.position.set(x,y,0);o.add(j);return j};
+const kaki=[-.19,.19].map(x=>{const j=sendi(x,.75);box(.3,.65,.34,'#26262e',0,-.33,0,j);box(.32,.14,.46,'#141418',0,-.68,.05,j);return j});
+box(.76,.85,.46,G,0,1.18,0,o);box(.16,.12,.04,'#f0c828',.2,1.38,.25,o);box(.72,.68,.6,K,0,1.95,0,o);
+if(cewe){const H='#ecece4';box(.86,.2,.74,H,0,2.39,0,o);box(.86,.95,.16,H,0,1.82,-.38,o);for(const x of[-.4,.4])box(.1,.85,.66,H,x,1.87,0,o);box(.74,.14,.55,H,0,1.55,.07,o)}
+else{box(.76,.14,.64,'#1e191c',0,2.35,0,o);box(.76,.45,.1,'#1e191c',0,2.07,-.33,o)}
+const mata=[-.17,.17].map(x=>box(.1,.14,.03,'#23202d',x,2.02,.31,o)),mulut=box(.2,.06,.03,'#822837',0,1.76,.31,o);
+const tangan=[-.5,.5].map(x=>{const j=sendi(x,1.55);box(.22,.6,.26,G,0,-.28,0,j);box(.2,.2,.22,K,0,-.68,0,j);return j});
+const sampah=box(.26,.3,.22,warna,0,-.85,.14,tangan[1]);const tag=label(nama,'#24202ecc',1.1,o,0,2.9,0);
+return{nama,cewe,brg,benar,warna,o,kaki,tangan,mata,mulut,sampah,tag,hx:(i-2)*1.35,hz:i%2?2.6:1,senang:false}});
+const murid=S.slice(0,5),nakal=S.slice(5);let n=0,sudah=false,liar=[];
+nakal.forEach((a,i)=>{a.sisi=i?-1:1;for(const x of[-.17,.17])box(.2,.05,.03,'#1e191c',x,2.15,.32,a.o).rotation.z=x>0?.4:-.4});
+// efek suara
+let ac,bunyi=true;
+function nada(f,d=.15,tipe='square',v=.08,tunda=0,ke=f){if(!bunyi||!ac)return;const t=ac.currentTime+tunda,o=ac.createOscillator(),g=ac.createGain();o.type=tipe;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(ke,t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d)}
+const sfx={bel:()=>[660,550,440,660].forEach((f,i)=>nada(f,.5,'triangle',.14,i*.28)),langkah:()=>nada(110,.07,'triangle',.1,0,60),kunyah:()=>nada(180,.08,'sawtooth',.06,0,70),benar:()=>[523,659,784,1047].forEach((f,i)=>nada(f,.18,'square',.07,i*.09)),salah:()=>nada(200,.4,'sawtooth',.1,0,90),masuk:()=>nada(300,.25,'sine',.25,0,50),peluit:()=>[0,.22].forEach(t=>nada(2000,.18,'square',.06,t,2400)),kicau:()=>[0,.12,.3].forEach(t=>nada(2200,.09,'sine',.04,t,3100))};
+let fase='awal',cur=0,skor=0,salah=false,t0=0,now=0,putar=0,drag=null,lempar=null,detak=0,rute;
+function ucap(t){if(!bunyi)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='id-ID';u.pitch=S[cur].cewe?1.4:.9;speechSynthesis.speak(u)}catch(e){}}
+function layar(nama,isi,tombol=[]){$('teks').innerHTML=`<b>${nama}</b><br>${isi}`;ucap(isi);$('aksi').innerHTML='';
+for(const[l,f,c]of tombol){const b=document.createElement('button');b.textContent=l;b.onclick=f;if(c){b.className='t';b.style.background=c}$('aksi').append(b)}}
+let u=0;function ganti(f){fase=f;t0=now;u=0}
+function awal(){liar.forEach(m=>sc.remove(m));liar=[];sudah=false;nakal.forEach(a=>{a.o.visible=false;a.senang=false;a.o.position.set(a.sisi*10,0,4.6);a.sampah.visible=true});murid.forEach(s=>{s.o.position.set(s.hx-12,0,s.hz);s.sampah.visible=true;s.senang=false});cur=0;skor=0;lempar=null;ganti('awal');
+layar('Cerita: Jam Istirahat','Bantu Gugun, Egi, Sri, Rian, dan Didin memilah sampah. Awas, ada siswa nakal!',[['▶ Mulai cerita',()=>{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume();sfx.bel();ganti('jalan');layar('Gugun','Bel istirahat! Ayo jajan!')}]])}
+function tanya(){ganti('pilih');salah=false;const s=S[cur];layar(s.nama+` (${cur+1}/5)`,`Aku bawa ${s.brg}. Buang ke tong mana, ya?`,BIN.map((b,k)=>[b.n,()=>jawab(k),b.c]))}
+function jawab(k){const s=S[cur];if(k!=s.benar){salah=true;sfx.salah();$('teks').innerHTML=`<b>Belum tepat!</b><br>${BIN[k].n}: ${BIN[k].d}<br>Coba tong lain.`;ucap('Belum tepat. Coba tong lain.');return}
+if(!salah)skor++;const x=BIN[s.benar].x;rute=[[s.hx,s.hz],[s.hx,-.4],[x,-.4],[x,-1.7]];ganti('pergi');layar(s.nama,`Ke tong ${BIN[k].n}!`)}
+function susur(s,titik,u){let jarak=u*3.5;for(let i=1;i<titik.length;i++){const[a,b]=[titik[i-1],titik[i]],dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz);
+if(jarak<L){s.o.position.set(a[0]+dx*jarak/L,0,a[1]+dz*jarak/L);s.o.rotation.y=Math.atan2(dx,dz);return false}jarak-=L}
+const z=titik[titik.length-1];s.o.position.set(z[0],0,z[1]);return true}
+function lanjut(){ganti('pulang');rute=rute.slice().reverse()}
+function hasil(){const s=S[cur];s.senang=true;ganti('benar');sfx.benar();layar('✅ Benar!',`${s.brg} masuk ${BIN[s.benar].n}. ${BIN[s.benar].d}`,[['Lanjut ➜',()=>{s.senang=false;$('aksi').innerHTML='';lanjut()}]])}
+function mulaiNakal(){sudah=true;n=0;nakal.forEach(a=>a.o.visible=true);ganti('masuk');layar('Jeri & Zaenal','Minggir, minggir! Kita mau lewat!')}
+function tegur(){ganti('tegur');sfx.peluit();layar('Waduh!','Jeri dan Zaenal membuang sampah sembarangan! Kamu mau bilang apa?',[
+['"Maaf, tolong dipungut ya. Sekolah ini milik kita bersama."',()=>{ganti('insaf');layar('Jeri','Eh iya, maaf. Kami pungut sekarang.',[['Lihat mereka memungut ➜',pungut]])},'#23843f'],
+['"Dasar jorok, bikin malu!"',()=>{sfx.salah();layar('Zaenal','Kok ngatain sih? Tegur baik-baik dong.',[['Coba tegur lagi',tegur]])},'#c22f2f'],
+['Diam saja',()=>{sfx.salah();layar('Sri','Kalau didiamkan, halaman kita makin kotor.',[['Tegur mereka',tegur]])},'#666666']])}
+function pungut(){const a=nakal[n],x=BIN[a.benar].x,z=a.o.position.x;sc.remove(liar[n]);a.sampah.visible=true;rute=[[z,4.6],[a.sisi*4.3,4.6],[a.sisi*4.3,-.4],[x,-.4],[x,-1.7]];ganti('ambil');layar(a.nama,`${a.brg} ini masuk ${BIN[a.benar].n}.`)}
+function berikut(){if(++cur==2&&!sudah)return mulaiNakal();if(cur<5)return tanya();cur=0;S.forEach(a=>a.senang=true);ganti('tamat');sfx.benar();layar('🎉 Sekolah kita bersih!',`Tepat di percobaan pertama: ${skor} dari 5. Ingat: hijau organik, kuning anorganik, merah B3.`,[['🔁 Main lagi',awal]])}
+const lihat=new THREE.Vector3(0,1.5,0),jam=new THREE.Clock();
+function loop(){requestAnimationFrame(loop);const dt=Math.min(.05,jam.getDelta());now+=dt;u=now-t0;const s=S[cur];let jalan=null;
+const jauh=Math.max(11,3.9/(.414*cam.aspect));let T=[0,1.4,.5,0,jauh];
+if(fase=='awal')T=[0,2.5,-3,Math.sin(now*.4)*.3,jauh+5];
+if(fase=='jalan'){const p=Math.min(1,u/4);murid.forEach(a=>{a.o.position.x=a.hx-12*(1-p);a.o.rotation.y=p<1?Math.PI/2:0});if(p<1)jalan='semua';if(u>4.8){ganti('makan');layar('Sri','Nyam, jajanan kantin enak banget!')}}
+if(fase=='makan'&&u>5){ganti('bingung');sfx.kicau();layar('Egi','Sudah habis. Sampahnya dibuang ke mana?',[['Bantu mereka ➜',tanya]])}
+if(['masuk','lepas','tegur','insaf'].includes(fase))T=[0,1,3.4,0,jauh*.8];
+if(fase=='masuk'){const q=Math.min(1,u/2.5);jalan='nakal';nakal.forEach(a=>{a.o.position.x=a.sisi*(10-8.8*q);a.o.rotation.y=q<1?-a.sisi*Math.PI/2:0});
+if(q==1){jalan=null;ganti('lepas');nakal.forEach(a=>{a.sampah.visible=false;liar.push(box(.26,.3,.22,a.warna,a.sisi*1.2,1.4,5))});layar('Jeri','Ah, buang di sini saja!')}}
+if(fase=='lepas'){const q=Math.min(1,u);liar.forEach(m=>{m.position.y=1.4*(1-q*q)+.15+Math.sin(q*3.14);m.position.z=5+q;m.rotation.z=q*7});if(u>1.6){sfx.masuk();tegur()}}
+if(fase=='ambil'){const a=nakal[n];T=[BIN[a.benar].x*.4,1.3,0,0,jauh];jalan=a;if(susur(a,rute,u*1.6)){a.sampah.visible=false;sfx.masuk();sfx.benar();rute=[...rute.slice(2).reverse(),[a.sisi*4.3,1.6]];ganti('balik')}}
+if(fase=='balik'){const a=nakal[n];T=[0,1.3,0,0,jauh];jalan=a;if(susur(a,rute,u*1.8)){jalan=null;a.o.rotation.y=0;if(++n<2)pungut();else{ganti('janji');nakal.forEach(x=>x.senang=true);
+layar('Jeri & Zaenal','Kami janji nggak buang sampah sembarangan lagi!',[['Lanjut ➜',()=>{nakal.forEach(x=>x.senang=false);tanya()}]])}}}
+if(fase=='pilih')T=[s.hx*.5,1.3,0,s.hx*.08,jauh*.85];
+if(['pergi','lempar','benar','pulang'].includes(fase))T=[BIN[s.benar].x*.6,1.3,-1.5,BIN[s.benar].x*.09,jauh*.85];
+if(fase=='pergi'){jalan=s;if(susur(s,rute,u)){s.o.rotation.y=Math.PI;s.sampah.visible=false;lempar=box(.26,.3,.22,s.warna,s.o.position.x,1.6,-2);ganti('lempar')}}
+if(fase=='lempar'){const q=Math.min(1,u/.7);lempar.position.set(s.o.position.x,1.6+Math.sin(q*3.14)*.8-q*.3,-2-q);if(q==1){sc.remove(lempar);sfx.masuk();s.o.rotation.y=0;hasil()}}
+if(fase=='pulang'){jalan=s;if(susur(s,rute,u)){s.o.rotation.y=0;jalan=null;berikut()}}
+if(jalan&&(detak+=dt)>.28){detak=0;sfx.langkah()}
+if(fase=='makan'&&(detak+=dt)>.45){detak=0;sfx.kunyah()}
+S.forEach((a,i)=>{const w=(jalan=='semua'&&i<5)||(jalan=='nakal'&&i>4)||jalan===a,sw=w?Math.sin(now*10)*.6:0,[ki,ka]=a.tangan;a.kaki[0].rotation.x=sw;a.kaki[1].rotation.x=-sw;
+ki.rotation.set(-sw,0,0);ka.rotation.set(sw,0,0);
+if(!w&&fase=='makan')ka.rotation.set(-1.9-Math.sin(now*6+i)*.3,0,-.35);
+if(fase=='bingung')ka.rotation.set(-.3,0,2.5);
+if(fase=='pilih'&&i==cur){ka.rotation.x=-1.2;ki.rotation.z=-1.2-Math.sin(now*6)*.4}
+if(a.senang){ki.rotation.z=-2.6;ka.rotation.z=2.6}
+a.o.position.y=a.senang?Math.abs(Math.sin(now*7+i))*.25:0;
+a.mata.forEach(m=>m.scale.y=a.senang||now%3.5<.12?.25:1);
+a.mulut.scale.y=fase=='makan'||(fase=='pilih'&&i==cur)?1+Math.abs(Math.sin(now*12+i))*2.5:1;
+a.tag.material.color.set(fase=='pilih'&&i==cur?'#ffd23c':'#ffffff')});
+bendera.forEach((b,i)=>b.rotation.y=Math.sin(now*3+i*.3)*.2);
+const k=1-Math.exp(-dt*3);lihat.lerp(new THREE.Vector3(T[0],T[1],T[2]),k);const a=T[3]+putar,d=cam.userData.d=(cam.userData.d||T[4])+(T[4]-(cam.userData.d||T[4]))*k;
+cam.position.set(lihat.x+Math.sin(a)*d*.93,lihat.y+d*.36,lihat.z+Math.cos(a)*d*.93);cam.lookAt(lihat);R.render(sc,cam)}
+function ukur(){R.setSize(el.clientWidth,el.clientHeight);cam.aspect=el.clientWidth/el.clientHeight;cam.updateProjectionMatrix()}
+addEventListener('resize',ukur);ukur();
+el.onpointerdown=e=>{drag=e.clientX;el.setPointerCapture(e.pointerId)};
+el.onpointermove=e=>{if(drag!==null){putar=Math.max(-.7,Math.min(.7,putar-(e.clientX-drag)*.005));drag=e.clientX}};
+el.onpointerup=el.onpointercancel=()=>drag=null;
+$('sb').onclick=()=>{bunyi=!bunyi;if(!bunyi)try{speechSynthesis.cancel()}catch(e){}$('sb').textContent=bunyi?'🔊 Suara: nyala':'🔇 Suara: mati'};
+awal();loop();
 </script></body></html>
-```[cite: 1]
-
-Jika file game ini disimpan di dalam subfolder (misalnya `animasi/`), ubah tautan pada `#nav` menjadi `../index.html`, `../beranda.html`, dan `beranda.html`.
