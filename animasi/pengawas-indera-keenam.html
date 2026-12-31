@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pengawas Ujian Indera Keenam</title>
+<meta name="claude:search" content="Game 3D voxel tampak atas: jadi guru pengawas ujian, baca petunjuk kecil seperti suara kertas dan bayangan, beri peringatan bertahap, lalu tonton flashback kocak.">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{margin:0;height:100%;overflow:hidden;background:#1b1f2e;font-family:system-ui,sans-serif;color:#fff}
+canvas{display:block;touch-action:none}
+.p{position:fixed;background:#111827cc;border-radius:10px;padding:8px 12px;font-size:13px}
+#back{position:fixed;left:0;right:0;top:0;z-index:6;padding:calc(8px + env(safe-area-inset-top,0px)) 12px 8px;background:#111827;color:#fbbf24;font-weight:700;text-decoration:none}
+#hud{left:8px;top:calc(46px + env(safe-area-inset-top,0px));width:210px}
+.bar{height:8px;background:#374151;border-radius:4px;margin:2px 0 6px}.bar i{display:block;height:100%;border-radius:4px;width:0}
+#msg{left:50%;transform:translateX(-50%);bottom:calc(70px + env(safe-area-inset-bottom,0px));width:min(520px,88vw);text-align:center}
+#btns{position:fixed;left:0;right:0;bottom:calc(10px + env(safe-area-inset-bottom,0px));display:flex;gap:8px;justify-content:center}
+button{border:0;border-radius:10px;padding:12px 16px;background:#fbbf24;color:#111;font-weight:700;cursor:pointer}
+#ov{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#0b1020d9;z-index:5;padding:16px}
+#ov div{max-width:460px;background:#1f2937;border-radius:14px;padding:20px;line-height:1.5}
+#fb{position:fixed;inset:0;display:none;pointer-events:none;border-block:12vh solid #000;box-shadow:inset 0 0 120px #5b3a10}
+#fbt{position:absolute;bottom:16px;left:8%;right:8%;background:#f5e6c4;color:#3b2a10;padding:14px;border-radius:10px;font-weight:700;text-align:center}
+#act{display:none;left:50%;top:50%;transform:translate(-50%,-50%);width:min(330px,86vw);text-align:center;z-index:3}
+#act button{margin:4px;width:45%}#evi button{background:#e5e7eb;font-size:12px;padding:8px 4px}button:disabled{opacity:.4}
+#pop{position:fixed;top:20%;left:4%;right:4%;text-align:center;font:900 30px system-ui;color:#fde047;text-shadow:3px 3px 0 #b91c1c;z-index:4;pointer-events:none}
+</style>
+</head>
+<body>
+<a id="back" href="beranda.html">← Kembali ke Beranda</a>
+<div id="rd" style="position:fixed;inset:0;background:radial-gradient(#ef444455,#b91c1c);opacity:0;pointer-events:none;z-index:2"></div>
+<div id="hud" class="p">
+<b id="time"></b> · Skor <b id="score">0</b>
+<div>Gagal <b id="fail">0</b>/3</div><div>Ketertiban</div><div class="bar"><i id="b0" style="background:#34d399"></i></div>
+<div>Curiga</div><div class="bar"><i id="b1" style="background:#f87171"></i></div>
+<div>Kocak</div><div class="bar"><i id="b2" style="background:#fbbf24"></i></div>
+</div>
+<div id="msg" class="p"></div>
+<div id="btns"><button id="warn">✋ Aksi</button><button id="rot">🔄</button><button id="mute">🔊</button></div>
+<div id="act" class="p"><h3 id="who"></h3><p id="evi"></p>
+<button data-a="bukti">🔍 Cari Bukti</button><button data-a="biar">😌 Biarkan</button><button data-a="tegur">😠 Tegur</button><button data-a="usir" id="usir">🥋 Usir</button></div>
+<div id="fl" style="position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:2"></div><div id="sl" style="position:fixed;left:-30%;top:50%;width:0;height:8px;background:#fff;box-shadow:0 0 30px 12px #dc2626;transform:rotate(-24deg);pointer-events:none;z-index:3"></div><div id="ttl" style="position:fixed;left:0;right:0;top:32%;padding:10px;text-align:center;font:900 26px system-ui;background:linear-gradient(90deg,#7f1d1d00,#b91c1ce6,#7f1d1d00);transform:translateX(-110%);transition:transform .25s;pointer-events:none;z-index:3"></div><div id="pop"></div><div id="fb"><div id="fbt"></div></div>
+<div id="ov"><div id="ovt"><h2>👩‍🏫 Guru Pengawas Ujian</h2>
+<p>Jaga ujian selama 3 menit. Cari sumber keributan, dekati siswanya, lalu pilih: <b>Cari Bukti</b>, <b>Biarkan</b>, <b>Tegur</b>, atau <b>Usir</b> (wajib ada bukti).</p>
+<p>WASD / ketuk lantai: jalan · ketuk siswa: hampiri · Spasi: aksi · Q/E: putar · scroll: zoom</p>
+<button id="go">Mulai Ujian</button></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=id=>document.getElementById(id),R=Math.random,pick=a=>a[R()*a.length|0],V=THREE.Vector3;
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x1b1f2e);scene.fog=new THREE.FogExp2(0x1b1f2e,.012);
+const cam=new THREE.PerspectiveCamera(45,innerWidth/innerHeight,.1,100);
+const ren=new THREE.WebGLRenderer({antialias:true});ren.setPixelRatio(Math.min(devicePixelRatio,2));ren.setSize(innerWidth,innerHeight);
+ren.shadowMap.enabled=true;ren.shadowMap.type=THREE.PCFSoftShadowMap;document.body.prepend(ren.domElement);
+const hemi=new THREE.HemisphereLight(0xdde8ff,0x403020,.7);scene.add(hemi);
+const sun=new THREE.DirectionalLight(0xffe2b0,.8);sun.position.set(-8,14,4);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.0005;
+Object.assign(sun.shadow.camera,{left:-12,right:12,top:12,bottom:-12});scene.add(sun);
+function tex(base){const c=document.createElement('canvas');c.width=c.height=32;const g=c.getContext('2d');g.fillStyle=base;g.fillRect(0,0,32,32);
+for(let i=0;i<180;i++){g.fillStyle=R()<.5?'#0001':'#fff1';g.fillRect(R()*32|0,R()*32|0,2,2)}
+const t=new THREE.CanvasTexture(c);t.magFilter=THREE.NearestFilter;return t}
+const mat=(c,o)=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.8},o));
+const wood=(()=>{const t=tex('#a8703d');return mat(0xffffff,{map:t,bumpMap:t,bumpScale:.03})})();
+function box(w,h,d,m,x,y,z,p=scene){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m.isMaterial?m:mat(m));o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;p.add(o);return o}
+const dm=new THREE.Object3D();
+function inst(geo,m,list){const i=new THREE.InstancedMesh(geo,m,list.length);list.forEach((p,n)=>{dm.position.set(...p);dm.updateMatrix();i.setMatrixAt(n,dm.matrix)});i.castShadow=i.receiveShadow=true;scene.add(i);return i}
+const tiles=[];for(let x=-8;x<=8;x++)for(let z=-6;z<=8;z++)tiles.push([x,-.1,z]);
+const ft=tex('#c9b79c');inst(new THREE.BoxGeometry(.98,.2,.98),mat(0xffffff,{map:ft,bumpMap:ft,bumpScale:.02}),tiles);
+box(17,3,.4,0x8fb8a8,0,1.5,-6.7);box(.4,1.2,15,0x8fb8a8,-8.7,.6,1);box(.4,1.2,15,0x8fb8a8,8.7,.6,1);
+box(7,1.6,.1,0x1f4d3a,0,1.8,-6.45);
+const beam=new THREE.Mesh(new THREE.ConeGeometry(2.5,8,16,1,true),new THREE.MeshBasicMaterial({color:0xffe9b0,transparent:true,opacity:.07,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));
+beam.position.set(-6,3,0);beam.rotation.z=.6;scene.add(beam);
+const solids=[];const solid=(x,z,w,d)=>solids.push({x,z,w:w/2,d:d/2});
+const desks=[],legs=[];
+for(const z of[-2,1.5,5])for(const x of[-4,0,4]){desks.push([x,.8,z]);solid(x,z+.35,1.8,1.7);for(const a of[-.75,.75])for(const b of[-.35,.35])legs.push([x+a,.37,z+b])}
+inst(new THREE.BoxGeometry(1.8,.12,1),wood,desks);inst(new THREE.BoxGeometry(.1,.75,.1),mat(0x4b5563,{metalness:.6,roughness:.3}),legs);
+box(2.4,1,1,wood,-4,.5,-4.9);solid(-4,-4.9,2.4,1);
+box(1.2,2.2,.8,0x7c5a3a,7.6,1.1,-5.8);solid(7.6,-5.8,1.2,.8);
+for(const[x,z,c]of[[-7.6,7,0x2563eb],[7.5,6.5,0xdc2626],[7.4,.2,0x16a34a],[-7.5,.5,0x9333ea]]){box(.8,.7,.6,c,x,.35,z);solid(x,z,.8,.6)}
+function part(geo,c,x,y,z,p){const o=new THREE.Mesh(geo,mat(c));o.position.set(x,y,z);o.castShadow=true;p.add(o);return o}
+const ball=(r,c,x,y,z,p)=>part(new THREE.SphereGeometry(r,14,10),c,x,y,z,p),tube=(a,b,h,c,x,y,z,p)=>part(new THREE.CylinderGeometry(a,b,h,12),c,x,y,z,p);
+function person(shirt,hair){const g=new THREE.Group(),skin=0xe8b48a;
+tube(.27,.33,.62,shirt,0,.95,0,g);ball(.27,shirt,0,1.22,0,g).scale.y=.6;tube(.34,.34,.1,0x111827,0,.64,0,g);
+part(new THREE.BoxGeometry(.09,.4,.03),0x991b1b,0,1.05,.31,g);tube(.1,.1,.14,skin,0,1.34,0,g);
+const head=new THREE.Group();head.position.y=1.66;g.add(head);
+ball(.32,skin,0,0,0,head);ball(.34,hair,0,.07,-.05,head).scale.set(1,.95,.95);
+for(const x of[-1,1]){ball(.08,0xffffff,x*.12,.02,.27,head);ball(.042,0x111111,x*.12,.02,.34,head);ball(.07,skin,x*.32,-.02,0,head);part(new THREE.BoxGeometry(.13,.03,.03),0x222222,x*.12,.13,.31,head).rotation.z=x*.15}
+ball(.055,0xd99a72,0,-.07,.32,head);const mouth=ball(.07,0x7f1d1d,0,-.18,.27,head);mouth.scale.set(1.2,.35,.6);
+const limb=(r,len,c,x,y,end)=>{const q=new THREE.Group();q.position.set(x,y,0);ball(r*1.1,c,0,0,0,q);tube(r,r*.85,len,c,0,-len/2,0,q);end(q,-len);g.add(q);return q};
+const legs=[-.16,.16].map(x=>limb(.11,.56,0x374151,x,.65,(q,y)=>ball(.13,0x111111,0,y,.06,q).scale.set(1,.7,1.5)));
+const arms=[-.38,.38].map(x=>limb(.085,.5,shirt,x,1.22,(q,y)=>ball(.1,skin,0,y-.05,0,q)));
+g.rotation.order='YXZ';scene.add(g);return{g,head,legs,arms,mouth}}
+const roster=[['Agus'],['Zaenal',0,1],['Murni',1],['Andri',0,1],['Euis',1],['Tita',1],['Hendra',0,1],['Arif'],['Nina',1,1]];
+function label(t){const c=document.createElement('canvas');c.width=192;c.height=56;const x=c.getContext('2d');x.fillStyle='#111827dd';x.fillRect(0,0,192,56);x.fillStyle='#fff';x.font='bold 34px system-ui';x.textAlign='center';x.fillText(t,96,40);
+const o=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false}));o.scale.set(1.3,.38,1);o.position.y=2.4;return o}
+const studs=desks.map(([x,,z],i)=>{const[name,girl,bad]=roster[i],veil=pick([0xffffff,0x93c5fd,0xf9a8d4]),p=person(0xf3f4f6,girl?veil:pick([0x111111,0x3b2314,0x222244]));
+if(girl){ball(.37,veil,0,.04,-.08,p.head);tube(.22,.46,.4,veil,0,-.4,-.05,p.head)}
+p.g.add(label(name));p.g.position.set(x,-.15,z+.85);p.g.rotation.y=Math.PI;box(.8,.5,.6,0x6b4a2b,x,.25,z+.95);box(.4,.02,.5,0xffffff,x-.3,.88,z);return Object.assign(p,{name,bad,x,z})});
+const guru=person(0x7c3aed,0x1f1208);guru.g.position.set(0,0,-4);
+// petunjuk
+const shadow=new THREE.Mesh(new THREE.CircleGeometry(.45,16),new THREE.MeshBasicMaterial({color:0,transparent:true,opacity:.45}));shadow.rotation.x=-Math.PI/2;scene.add(shadow);
+const thing=box(.28,.14,.18,0xf472b6,0,0,0),plane=box(.5,.04,.3,0xffffff,0,0,0),aura=new THREE.Mesh(new THREE.TorusGeometry(.8,.07,8,32),new THREE.MeshBasicMaterial({color:0x22d3ee}));
+aura.rotation.x=Math.PI/2;scene.add(aura);
+let ac,muted=false;
+function sfx(type,pan=0,vol=.3){if(!ac||muted)return;const t=ac.currentTime,g=ac.createGain(),p=ac.createStereoPanner();p.pan.value=pan;g.connect(p).connect(ac.destination);
+const noise=(at,dur,f,v)=>{const b=ac.createBuffer(1,ac.sampleRate*dur,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(R()*2-1)*(1-i/d.length);const s=ac.createBufferSource(),q=ac.createBiquadFilter(),n=ac.createGain();s.buffer=b;q.type='bandpass';q.frequency.value=f*(.9+R()*.2);n.gain.value=v;s.connect(q).connect(n).connect(g);s.start(at)};
+const tone=(a,b,dur,at=t,w='triangle')=>{const o=ac.createOscillator(),n=ac.createGain();o.type=w;o.frequency.setValueAtTime(a,at);o.frequency.exponentialRampToValueAtTime(b,at+dur);n.gain.setValueAtTime(vol,at);n.gain.exponentialRampToValueAtTime(.001,at+dur);o.connect(n).connect(g);o.start(at);o.stop(at+dur)};
+if(type=='kertas')for(let i=0;i<4;i++)noise(t+i*.09,.07,5000,vol*2);
+else if(type=='bisik')for(let i=0;i<3;i++)noise(t+i*.18,.15,1800,vol*1.5);
+else if(type=='geser')noise(t,.4,500,vol*3);
+else if(type=='langkah')noise(t,.06,300,vol);
+else if(type=='ehem'){tone(160,110,.12,t,'sawtooth');tone(150,100,.18,t+.18,'sawtooth')}
+else if(type=='toa'){tone(300,650,.3,t,'square');tone(650,280,.4,t+.3,'square')}
+else if(type=='duak'){noise(t,.5,120,vol*6);tone(200,30,1)}
+else if(type=='wus')noise(t+.2,2,700,vol*2);
+else if(type=='alarm'){for(let i=0;i<3;i++){tone(880,440,.2,t+i*.25,'square')}tone(120,60,.8,t,'sawtooth')}
+else if(type=='degup'){tone(70,40,.18);tone(65,35,.2,t+.28)}
+else if(type=='tebas'){noise(t,.35,3500,vol*5);tone(1800,120,.5,t,'sawtooth')}
+else if(type=='toeng'){tone(900,180,.35,t,'square');tone(500,900,.15,t+.08)}
+else if(type=='genderang'){for(let i=0;i<9;i++)noise(t+i*.09*(1-i*.03),.08,160,vol*(2+i*.4))}
+else if(type=='kaget')tone(300,700,.25,t+.12,'sine');
+else if(type=='nangis'){for(let i=0;i<4;i++)tone(700-i*60,420-i*40,.22,t+i*.28)}
+else if(type=='salah')tone(220,70,.5);
+else[523,659,784,1046].forEach((f,i)=>tone(f,f,.15,t+i*.1))}
+const kinds={kertas:'Sreek… ada bunyi kertas.',bayang:'Ada bayangan bergerak di dekat meja.',geser:'Sesuatu bergeser di sudut ruangan…',bisik:'Psst… psst… siapa itu?'};
+const excuses=['Saya cuma ngecek, penghapus saya lagi demam.','Kertas ini resep seblak Nenek, sumpah!','Saya bisik-bisik sama pulpen, dia lagi sedih.','Itu bukan contekan, itu surat cinta buat rumus.','Pesawatnya kabur sendiri, mau mudik katanya.','Leher saya muter otomatis, belum diservis.'];
+const flash=['merakit pesawat kertas berisi jawaban nomor 3. Uji terbangnya mendarat di kotak kapur.','menulis contekan di kertas gorengan. Minyaknya bikin semua angka jadi angka 8.','melatih kode rahasia batuk. Temannya malah mengirim obat batuk.','mengikat penghapus ke benang jadi “kurir ekspres”. Kurirnya minta ongkir.'];
+let on=false,time,score,order,susp,fun,ev,next,warnCd,reveal,fbT,path=[],target=null,yaw=0,dist=15,step=0,clock=0;
+const keys={},say=t=>$('msg').textContent=t,clamp=v=>Math.max(0,Math.min(100,v));
+function start(){ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume();on=true;time=180;score=0;order=100;susp=0;fun=0;ev=null;next=3;reveal=0;kick=null;fails=0;bag=[];$('fail').textContent=0;shut();studs.forEach(s=>{s.out=false;s.g.visible=true});reset();pop('');path=[];target=null;guru.g.position.set(0,0,-4);$('fb').style.display=$('ov').style.display='none';say('Ujian dimulai. Pasang telinga…')}
+function end(win,why){on=false;shut();$('fb').style.display='none';$('ov').style.display='flex';$('ovt').innerHTML=`<h2>${win?'🎉 Ujian selesai tertib!':why||'😵 Kelas jadi pasar malam!'}</h2><p>Skor: ${Math.round(score)}</p><button onclick="start()">Main lagi</button>`}
+function near(){const p=guru.g.position;let b=null,d=2.6;for(const s of studs){if(s.out)continue;const n=Math.hypot(s.x-p.x,s.z-p.z);if(n<d){d=n;b=s}}return b}
+let sel=null,kick=null,popT=0;
+const shout=[['📢','PERHATIAN! Yang nyontek harap menepi!'],['🥘','TENG TENG! Mata parkir di kertas sendiri!'],['🎺','TOEEET! Lehernya jangan jalan-jalan!'],['🎤','♪ Jangan nyontek, nanti nilaimu ngambek ♪']];
+const proof=['Kertas contekan seukuran perangko di dalam tutup pulpen.','Rumus ditulis di label botol minum.','Gulungan kertas rahasia di kaus kaki.','Penghapus berukir kunci jawaban.'];
+const spots=[['✏️ Tempat pensil','Tangannya terus mengutak-atik sisi meja, matanya melirik ke sana.'],['📄 Bawah kertas','Badannya membungkuk, satu lengan menutupi lembar jawaban.'],
+['🧴 Botol minum','Bolak-balik mengangkat tangan ke mulut, padahal tidak haus-haus amat.'],['🎒 Tas','Badannya sering berputar ke samping.'],
+['👟 Sepatu','Kakinya naik-turun dan ia melirik ke bawah.'],['🗄️ Kolong meja','Kedua tangan turun, kepala menunduk sambil celingukan.']];
+const areas=['🔼 Atas meja','↔️ Samping','🔽 Bawah meja'],sound={kertas:'Terdengar kertas diremas.',bayang:'Ada bayangan bergerak di dekatnya.',geser:'Ada benda bergeser di mejanya.',bisik:'Terdengar bisik-bisik.'};
+function search(s){const bad=ev&&ev.s===s;if(bad&&ev.proof)return;if(!s.q||s.q.ev!==ev)s.q={ev,spot:bad?ev.spot:-1,tries:1,t:15,tried:[],area:null,hint:''};s.q.live=s.q.tries>0&&s.q.t>0;draw(s)}
+function btn(t,fn,off){const b=document.createElement('button');b.textContent=t;b.disabled=!!off;b.onclick=fn;$('evi').append(b)}
+function note(t){const d=document.createElement('div');d.textContent=t;$('evi').append(d);return d}
+function draw(s){const q=s.q;$('evi').textContent='';if(!q.live){note('Kesempatan habis. Jejaknya sudah disembunyikan.');return}
+note('📋 1. Pengamatan: '+(q.spot<0?'Gerak-geriknya wajar, hanya mengerjakan soal.':spots[q.spot][1]+' '+sound[ev.k]));note('').id='cd';tickQ(q,0);
+if(q.area===null){note('2. Pilih area yang cocok dengan gerak-geriknya:');areas.forEach((n,a)=>btn(n,()=>area(s,a),q.tried.includes('a'+a)))}
+else{note('3. Periksa tempat di '+areas[q.area]+':');[q.area*2,q.area*2+1].forEach(x=>btn(spots[x][0],()=>dig(s,x),q.tried.includes(x)))}}
+function tickQ(q,dt){q.t-=dt;const h=$('cd');if(h)h.textContent=`⏳ ${Math.max(0,Math.ceil(q.t))}s · ⚠️ hanya 1 kesempatan ${q.hint}`}
+function miss(s,key,hint){const q=s.q;q.tried.push(key);q.tries--;q.hint=hint;sfx('salah');if(!q.tries)fold(s);else draw(s)}
+function area(s,a){const q=s.q;if(sel!==s||!q.live)return;if(q.spot>=0&&a==(q.spot/2|0)){q.area=a;q.hint='✔ Area tepat.';sfx('geser');draw(s)}else miss(s,'a'+a,'❌ Area itu bersih.')}
+function dig(s,x){const q=s.q;if(sel!==s||!q.live)return;if(x!=q.spot)return miss(s,x,'❌ Tidak ada apa-apa.');q.live=false;ev.proof=true;score+=50;susp=clamp(susp+25);fun=clamp(fun+20);sfx('menang');$('usir').disabled=false;$('evi').textContent=`🔎 ${spots[x][0]}: ada contekan! 📼 Flashback: ${s.name} ${pick(flash)}`}
+function fold(s){s.q.live=false;s.q.tries=0;order-=3;sfx('salah');draw(s)}
+function approach(s){if(!on||kick||sel)return;if(!s)return say('Ketuk murid yang ingin didatangi.');target=s;walkTo(s.x+(guru.g.position.x<s.x?-2:2),s.z+.4);say(`🚶 Menghampiri ${s.name}…`)}
+function gesture(s,n){const w=Math.sin(clock*6),a=s.arms,h=s.head;
+if(n==0){a[1].rotation.set(-1.2,0,.5+w*.4);h.rotation.y=-.6}
+else if(n==1){h.rotation.x=.6;a[0].rotation.set(-1.3,0,.8+w*.08);s.g.rotation.x=.12}
+else if(n==2){a[1].rotation.set(Math.sin(clock*2.5)>0?-2.4:-.9,0,-.35);h.rotation.x=-.25}
+else if(n==3){s.g.rotation.y=Math.PI+.5+Math.max(0,w)*.4;h.rotation.y=.7;a[1].rotation.set(-.2,0,.8)}
+else if(n==4){s.legs[0].rotation.x=-1.3*Math.abs(Math.sin(clock*4));h.rotation.set(.55,.4,0)}
+else{a[0].rotation.x=a[1].rotation.x=-.25+w*.12;h.rotation.set(.6,Math.sin(clock*3)*.8,0)}}
+function pop(t,d=2){$('pop').textContent=t;popT=d}
+function shut(){if(sel&&sel.q)sel.q.live=false;sel=null;$('act').style.display='none'}
+function ask(s=near()){if(!on||kick||sel)return;if(!s)return say('Terlalu jauh. Dekati siswa dulu.');sel=s;path=[];const ok=ev&&ev.s===s&&ev.proof;
+$('who').textContent='Mau diapakan si '+s.name+'?';$('evi').textContent=ok?'Bukti sudah dikantongi.':'Belum ada bukti.';$('usir').disabled=!ok;$('act').style.display='block'}
+function act(a){const s=sel;if(!s)return;const bad=ev&&ev.s===s;
+if(a=='bukti'){search(s);return}
+shut();
+if(a=='biar'){if(bad){order-=10;sfx('salah');fail(s)}else{score+=20;say(`${s.name} lanjut mengerjakan dengan damai.`)}}
+else if(a=='tegur'){if(bad){score+=ev.proof?100:60;fun=clamp(fun+25);if(!bag2.length)bag2=R()<.5?['siku','palu']:['palu','siku'];go(bag2.pop(),s)}else{order-=10;fail(s)}}
+else if(a=='usir'&&bad&&ev.proof){score+=200;order=clamp(order+10);fun=clamp(fun+25);if(!bag.length)bag=R()<.5?['usir','lempar']:['lempar','usir'];go(bag.pop(),s)}}
+document.querySelectorAll('#act button').forEach(b=>b.onclick=()=>act(b.dataset.a));
+const door=box(.15,2.4,1.5,0x6b3f1d,8.55,1.2,-4.2);
+const fx=[],bit=new THREE.BoxGeometry(.14,.14,.14);let shk=0;
+function burst(at,cols,n,v,gr=9,life=1.2){for(let i=0;i<n;i++){const o=new THREE.Mesh(bit,new THREE.MeshBasicMaterial({color:pick(cols),transparent:true}));o.position.copy(at);o.userData={v:new V((R()-.5)*v,R()*v*.7,(R()-.5)*v),life,gr};scene.add(o);fx.push(o)}}
+const ease=u=>{u=Math.max(0,Math.min(1,u));return u*u*(3-2*u)},lerp=(a,b,u)=>a+(b-a)*u,at=(x,y,z)=>new V(x,y,z);
+let fails=0,bag=[],bag2=[];
+function fail(s){fails++;$('fail').textContent=fails;const r=$('rd');r.style.transition='none';r.style.opacity=1;setTimeout(()=>{r.style.transition='opacity 1s';r.style.opacity=0},350);sfx('alarm');pop('❌ GURU SALAH! '+fails+'/3',1.2);go(fails>=3?'maut':'rudal',s)}
+const reaper=new THREE.Group(),eyes=[],wisps=[];const robe=0x0b0b14,bone=0xe7e2cf,glow=c=>new THREE.MeshBasicMaterial({color:c});
+tube(.28,.55,1.2,robe,0,1.05,0,reaper);tube(.5,.75,.55,0x151522,0,.45,0,reaper);
+for(let i=0;i<14;i++){const a=i*.449,c=part(new THREE.ConeGeometry(.17,.4+i%3*.18,5),robe,Math.sin(a)*.65,.12-i%3*.08,Math.cos(a)*.65,reaper);c.rotation.x=Math.PI}
+ball(.5,robe,0,1.6,-.05,reaper).scale.set(1.25,.55,.9);ball(.43,robe,0,2.14,-.12,reaper);part(new THREE.ConeGeometry(.3,.7,10),robe,0,2.5,-.32,reaper).rotation.x=-.7;
+part(new THREE.TorusGeometry(.35,.09,8,20),0x1e1b2e,0,2.08,.18,reaper);
+ball(.26,bone,0,2.12,.15,reaper);part(new THREE.BoxGeometry(.24,.13,.18),bone,0,1.88,.25,reaper);for(let i=-2;i<=2;i++)part(new THREE.BoxGeometry(.03,.07,.02),0xffffff,i*.045,1.93,.38,reaper);
+for(const x of[-.1,.1]){ball(.075,0x050505,x,2.15,.35,reaper);const e=new THREE.Mesh(new THREE.SphereGeometry(.04,8,8),glow(0xff2222));e.position.set(x,2.15,.43);reaper.add(e);eyes.push(e)}
+ball(.035,0x222222,0,2.04,.4,reaper);for(let i=0;i<4;i++)part(new THREE.TorusGeometry(.17-i*.015,.025,6,14,Math.PI),bone,0,1.55-i*.12,.3,reaper).rotation.x=Math.PI/2;
+for(const x of[-1,1]){const a=tube(.17,.1,.65,robe,x*.55,1.45,.15,reaper);a.rotation.set(-.9,0,x*.35);tube(.035,.035,.35,bone,x*.6,1.18,.47,reaper).rotation.x=-1.3;for(let f=0;f<4;f++)tube(.016,.008,.2,bone,x*.6+(f-1.5)*.045,1.12,.72,reaper).rotation.x=-1.2}
+for(let i=0;i<8;i++)part(new THREE.TorusGeometry(.06,.018,6,10),0x9ca3af,-.35+i*.1,1.02-Math.sin(i/7*Math.PI)*.18,.5,reaper).rotation.y=i%2*1.3;
+const sickle=new THREE.Group();sickle.position.set(.62,1.2,.45);sickle.rotation.order='YXZ';reaper.add(sickle);
+tube(.045,.055,2.6,0x4a2c17,0,.3,0,sickle);for(const y of[-.5,-.3,.2,1.45])tube(.07,.07,.1,0x7f1d1d,0,y,0,sickle);ball(.12,bone,0,1.66,0,sickle);part(new THREE.ConeGeometry(.07,.3,8),0x6b7280,0,-1.12,0,sickle).rotation.x=Math.PI;
+const bl=new THREE.Shape();bl.moveTo(0,.12);bl.quadraticCurveTo(.9,.45,1.55,-.55);bl.quadraticCurveTo(.8,0,0,-.14);
+const blade=new THREE.Mesh(new THREE.ExtrudeGeometry(bl,{depth:.05,bevelEnabled:true,bevelSize:.02,bevelThickness:.02}),mat(0xcbd5e1,{metalness:.8,roughness:.25,emissive:0x334155}));blade.position.set(0,1.5,0);blade.rotation.y=-Math.PI/2;blade.castShadow=true;sickle.add(blade);
+for(let i=0;i<6;i++){const w=new THREE.Mesh(new THREE.SphereGeometry(.09,8,8),glow(0xa855f7));reaper.add(w);wisps.push(w)}
+reaper.scale.set(1.15,1.15,1.15);reaper.visible=false;scene.add(reaper);
+const arc=new THREE.Mesh(new THREE.TorusGeometry(1.6,.09,6,40,4),new THREE.MeshBasicMaterial({color:0xfecaca,transparent:true,blending:THREE.AdditiveBlending}));arc.rotation.x=Math.PI/2;arc.visible=false;scene.add(arc);
+const dim=v=>{hemi.intensity=.7*v;sun.intensity=.8*v};
+const soul=new THREE.Group();ball(.3,0xbae6fd,0,.7,0,soul);tube(.3,.05,.8,0xbae6fd,0,0,0,soul);soul.traverse(o=>{if(o.material){o.material.transparent=true;o.material.opacity=.65}});soul.visible=false;scene.add(soul);
+const route=(f,x,z)=>[at(f.x,0,f.z),at(near1([-6,-2,2,6],f.x),0,f.z),at(near1([-6,-2,2,6],f.x),0,-3.75),at(x,0,-3.75),at(x,0,z)];
+function enter(k,t,g){const b=boss.g;if(!k.r)k.r=route(k.from,0,-4.2);if(t<1.6){along(g,k.r,ease(t/1.6)*len(k.r));swing(t)}else{g.position.set(0,0,-4.2);g.rotation.y=Math.PI/2}
+b.visible=true;b.rotation.y=-Math.PI/2;b.position.set(t<1.1?9.6:lerp(9.6,5,ease((t-1.1)/.9)),0,-4.2);boss.legs[1].rotation.x=t>.5&&t<1.1?-1.7:t<2?Math.sin(t*9)*.5:0;boss.legs[0].rotation.x=t>1.1&&t<2?-Math.sin(t*9)*.5:0;
+if(t>.8){const u=ease((t-.8)/.6);door.position.set(8.55-u*3,1.2-u*1.05+Math.sin(u*Math.PI),-4.2+u*1.6);door.rotation.set(u*4,0,u*Math.PI/2);if(!k.d){k.d=1;shk=.6;sfx('duak');pop('🚪💥 BRAKK!!',1);burst(at(8.4,1.2,-4.2),[0x6b3f1d,0xa8703d],40,7)}}}
+function maut(k,t,s,g){const b=boss.g,A=guru.arms;k.look.set(0,0,-2);
+if(reaper.visible){const c=k.t;eyes.forEach(e=>e.scale.setScalar(1+Math.abs(Math.sin(c*8))*.7));wisps.forEach((w,i)=>w.position.set(Math.sin(c*3+i)*.95,.5+(c*.7+i*.35)%2,Math.cos(c*3+i)*.95))}
+if(t<2.4)enter(k,t,g);
+else if(t<4.2){if(once(1)){b.visible=false;reaper.visible=true;reaper.rotation.y=-Math.PI/2;sfx('alarm');flashFx();shk=.7;pop('💀 Kepsek berubah jadi GRIM REAPER!',1.6);burst(at(5,1.2,-4.2),[0x111111,0x7e22ce],120,7,1,1.6);$('rd').style.opacity=.3}
+const u=ease((t-2.4)/1.4);dim(1-u*.65);reaper.position.set(5,-1.5+u*1.8,-4.2);sickle.rotation.set(0,0,0)}
+else if(t<5.8){const u=ease((t-4.2)/1.6);reaper.position.set(lerp(5,1.9,u),.3+Math.sin(t*5)*.12,-4.2);g.rotation.y=Math.PI/2;g.position.set(Math.sin(t*50)*.04,0,-4.2);A[0].rotation.x=A[1].rotation.x=-2.8;guru.mouth.scale.y=1.8}
+else if(t<7.4){const u=ease((t-5.8)/1.2);reaper.position.set(1.9,.3+u*.5,-4.2);sickle.rotation.set(lerp(0,-.5,u),-1.9*u,0);if(once(2)){sfx('degup');pop('“Waktumu habis, Pengawas…”',1.5)}if(t>6.6&&once(3))sfx('degup')}
+else if(t<7.8){const u=ease((t-7.4)/.3);if(once(4))sfx('tebas');reaper.position.set(lerp(1.9,-1.9,u),.5,-3.9);sickle.rotation.set(lerp(-.5,1.5,u),lerp(-1.9,1.8,u),0);arc.visible=true;arc.position.set(0,1.1,-4.2);arc.rotation.z=u*3.5;arc.scale.setScalar(.6+u*.7);arc.material.opacity=1}
+else if(t<9){arc.material.opacity=Math.max(0,1-(t-7.8));if(once(5)){flashFx();shk=.25;slash(1);pop('…',1)}}
+else if(t<12.4){if(once(6)){slash(0);sfx('duak');shk=.9;soul.visible=true;pop('⚰️ SRAAATT!! Nyawa tercabut!',2.4);burst(at(0,1.1,-4.2),[0xdc2626,0xbae6fd,0xffffff],110,8,4,1.5)}
+arc.visible=false;const u=ease((t-9)/.8),v=ease((t-9.6)/2.6);g.rotation.set(-u*1.55,Math.PI/2,0);g.position.set(0,u*.25,-4.2);A[0].rotation.set(-.5,0,-1.2);A[1].rotation.set(-.5,0,1.2);
+soul.position.set(lerp(0,-1.6,v),.8+ease((t-9)/1.2)*1.6+Math.sin(t*6)*.12,-4.1);soul.rotation.z=Math.sin(t*9)*.35;soul.scale.setScalar(1.2-v*.8);burst(soul.position,[0xbae6fd],1,.8,-1,.9);sickle.rotation.set(-.3,.4,0);reaper.rotation.y=Math.PI/2}
+else{reset();kick=null;$('fb').style.display='none';end(false,'💀 3 kali gagal! Nyawa guru disabet Grim Reaper.')}}
+function slash(on){const e=$('sl');e.style.transition=on?'width .12s':'opacity .5s';e.style.width=on?'160%':e.style.width;e.style.opacity=on?1:0;if(!on)setTimeout(()=>e.style.width=0,600)}
+function lempar(k,t,s,g,m){const A=guru.arms;
+const carry=(y,back)=>{const a=g.rotation.y;m.rotation.set(Math.PI/2,a,0);m.position.set(g.position.x-Math.sin(a)*back,y,g.position.z-Math.cos(a)*back);A[0].rotation.x=A[1].rotation.x=-3;s.arms[0].rotation.x=Math.sin(t*14)*1.5;s.arms[1].rotation.x=-s.arms[0].rotation.x;s.legs[0].rotation.x=Math.sin(t*16)*.6;s.mouth.scale.y=1.6};
+if(!k.r){k.r=route(k.from,.5,-4.2);k.a0=Math.atan2(s.x-k.from.x,s.z+.85-k.from.z)}
+if(t<.9){const u=ease(t/.9);g.rotation.y=k.a0;A[0].rotation.x=A[1].rotation.x=-1.5-u*1.5;m.position.set(lerp(s.x,k.from.x,u),lerp(-.15,2.35,u)+Math.sin(u*Math.PI)*.5,lerp(s.z+.85,k.from.z,u));m.rotation.set(Math.PI/2*u,lerp(Math.PI,k.a0,u),0);if(once(1))pop('🏋️ ANGKAT!',.9)}
+else if(t<3.9){along(g,k.r,ease((t-.9)/3)*len(k.r));swing(t,.5);carry(2.35+Math.abs(Math.sin(t*9))*.1,.9)}
+else if(t<4.9){const u=ease(t-3.9);g.position.set(.5,0,-4.2);g.rotation.y=Math.PI/2;g.rotation.x=-.35*u;guru.legs.forEach(l=>l.rotation.x=0);carry(2.4,.9+u*.5);if(once(2))pop('😤 Satu… dua… TIGA!',1)}
+else if(t<6.4){const u=(t-4.9)/1.5;if(once(3)){door.visible=false;pop('🫳 LEMPAAAR!!',1.3);sfx('wus');sfx('duak');shk=.6;burst(at(1,2.2,-4.2),[0xfde047,0xffffff],50,6)}
+g.rotation.x=.4*(1-u);A[0].rotation.x=A[1].rotation.x=-1.2;m.position.set(-.9+u*17,2.4+Math.sin(u*3)*1.4,-4.2);m.rotation.set(t*13,Math.PI/2,t*7);burst(m.position,[0xfde047,0xffffff],2,2,0,.6)}
+else{s.out=true;s.g.visible=false;done(`${s.name} sudah mendarat di lapangan. Mejanya kosong.`)}}
+const flame=new THREE.Mesh(new THREE.ConeGeometry(.3,.9,12),new THREE.MeshBasicMaterial({color:0xf97316}));flame.rotation.z=Math.PI/2;flame.visible=false;scene.add(flame);
+const stars=[0,1,2,3].map(()=>ball(.1,0xfde047,0,0,0,scene));stars.forEach(o=>o.visible=false);
+const boss=person(0x1e3a8a,0x111111);tube(.3,.3,.22,0x0b0b0b,0,.36,0,boss.head);part(new THREE.BoxGeometry(.3,.07,.05),0x222222,0,-.12,.32,boss.head);
+const gun=tube(.17,.17,1.3,0x3f6212,.3,1.4,.3,boss.g);gun.rotation.x=Math.PI/2;boss.g.visible=false;
+const rocket=new THREE.Group();tube(.13,.13,.6,0xe5e7eb,0,0,0,rocket);part(new THREE.ConeGeometry(.13,.3,12),0xdc2626,0,.45,0,rocket);part(new THREE.BoxGeometry(.5,.18,.04),0xdc2626,0,-.28,0,rocket);rocket.rotation.z=Math.PI/2;rocket.visible=false;scene.add(rocket);
+function go(type,s){if(s)s.g.rotation.set(0,Math.PI,0);kick={type,s,t:0,from:guru.g.position.clone(),n:0,look:at(s.x,1,s.z)};$('fb').style.display='block';path=[];target=null}
+function once(n){if(kick.n<n){kick.n=n;return true}}
+function done(msg){reset();kick=null;ev=null;next=4;$('fb').style.display='none';say(msg)}
+function swing(t,a=.7){const w=Math.sin(t*11)*a;guru.legs[0].rotation.x=w;guru.legs[1].rotation.x=-w;guru.arms[0].rotation.x=-w;guru.arms[1].rotation.x=w}
+const DRAMA={siku:'🤼 JURUS SIKU LANGIT',palu:'🔨 PALU KEADILAN',usir:'🐉 TENDANGAN NAGA KEMBAR',lempar:'🌪️ LEMPARAN BADAI'};
+const wave=new THREE.Mesh(new THREE.TorusGeometry(1,.08,8,40),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,blending:THREE.AdditiveBlending}));wave.rotation.x=Math.PI/2;wave.visible=false;scene.add(wave);
+const spot=new THREE.PointLight(0xffb020,0,9);scene.add(spot);
+const sorry=['Ampun! Maafkan saya! 😭','Saya khilaf, janji tidak nyontek! 🙏','Maaf! Besok saya belajar! 😭'];
+const bubble=(()=>{const c=document.createElement('canvas');c.width=640;c.height=96;const tx=new THREE.CanvasTexture(c),o=new THREE.Sprite(new THREE.SpriteMaterial({map:tx,depthTest:false}));o.scale.set(4.2,.63,1);o.visible=false;scene.add(o);
+o.say=t=>{const x=c.getContext('2d');x.clearRect(0,0,640,96);x.fillStyle='#fff';x.fillRect(0,0,640,96);x.fillStyle='#111';x.font='bold 34px system-ui';x.textAlign='center';x.fillText(t,320,60);tx.needsUpdate=true};return o})();
+function maaf(k,t,s,g,m){const z=s.z+.85,d=Math.sign(k.from.x-s.x)||1,A=guru.arms,u=ease(t/.8),bow=Math.max(0,Math.sin((t-1)*4.2));k.look.set(s.x,1.2,z);
+hammer.visible=false;stars.forEach(o=>o.visible=false);g.scale.set(1,1,1);g.position.set(s.x+d*1.25,0,z);g.rotation.set(0,-d*Math.PI/2,0);guru.legs.forEach(l=>l.rotation.set(0,0,0));A[0].rotation.set(-1,0,.9);A[1].rotation.set(-1,0,-.9);
+m.scale.set(1,1,1);m.position.set(s.x,-.15+u*.25,z);m.rotation.set(t>1?bow*.75:0,Math.PI+(d*Math.PI/2-Math.PI)*u,0);s.head.rotation.set(bow*.3,0,0);s.arms[0].rotation.set(-1.4,0,.6);s.arms[1].rotation.set(-1.4,0,-.6);s.mouth.scale.y=1+Math.abs(Math.sin(t*14));
+if(t>1){if(once(1)){const q=pick(sorry);bubble.say(q);bubble.visible=true;say(`${s.name}: “${q}”`);sfx('nangis')}bubble.position.set(s.x,3.4,z);for(const e of[-.3,.3])if(R()<.35)burst(at(s.x+d*.3,1.7,z+e),[0x60a5fa],1,1.5,7,.7)}
+if(t>3.6){guru.head.rotation.x=Math.sin((t-3.6)*9)*.25;if(once(2))pop('😌 Baik, dimaafkan.',1.2)}
+if(t>5){bubble.visible=false;done(`${s.name} tobat dan kembali mengerjakan ujian.`)}}
+function cine(dt){const k=kick;if(k.stop>0){k.stop-=dt;return}k.t+=dt*.9;const before=shk;({maaf,palu,usir,lempar,siku,rudal,maut})[k.type](k,k.t,k.s,guru.g,k.s&&k.s.g);
+if(kick!==k||!DRAMA[k.type])return;const s=k.s,m=s.g.position;
+if(!k.in){k.in=1;const b=$('ttl');b.textContent=DRAMA[k.type];b.style.transform='translateX(0)';setTimeout(()=>b.style.transform='translateX(-110%)',1300);dim(.5);sfx('genderang')}
+spot.intensity=2.2;spot.position.set(m.x,3.5,m.z);if(k.t<1.1)burst(at(guru.g.position.x,.3,guru.g.position.z),[0xf97316,0xfde047],3,1.2,-4,.6);
+if(shk>before+.2){k.stop=.22;k.jump=1;wave.visible=true;wave.userData.r=.4;wave.position.set(m.x,1,m.z);sfx('kaget')}
+k.jump=Math.max(0,(k.jump||0)-dt*2);for(const o of studs){if(o===s||o.out)continue;const a=Math.atan2(m.x-o.x,m.z-o.z-.85)-Math.PI;o.head.rotation.y=Math.max(-1.4,Math.min(1.4,Math.atan2(Math.sin(a),Math.cos(a))));o.mouth.scale.y=1.5;o.g.position.y=-.15+Math.sin(k.jump*Math.PI)*.35;o.arms[0].rotation.x=o.arms[1].rotation.x=-.9-k.jump*2}}
+function siku(k,t,s,g,m){const A=guru.arms,L=guru.legs,nx=s.x?0:-4,d=Math.sign(s.x-nx),face=d*Math.PI/2;k.look.set((s.x+nx)/2,1.2,s.z-.3);
+if(t<1.1){const u=ease(t/1.1);g.position.set(lerp(k.from.x,nx,u),lerp(0,.86,u)+Math.sin(u*Math.PI)*2,lerp(k.from.z,s.z,u));g.rotation.y=face;L[0].rotation.x=L[1].rotation.x=-Math.sin(u*Math.PI)*1.2;A[0].rotation.x=A[1].rotation.x=-2.6*Math.sin(u*Math.PI);if(once(1)){pop('🦘 HUP!',.8);sfx('wus')}}
+else if(t<2.2){const c=Math.sin((t-1.1)/1.1*Math.PI);g.position.set(nx,.86,s.z);g.rotation.y=face;g.scale.set(1+c*.2,1-c*.3,1+c*.2);A[0].rotation.x=A[1].rotation.x=-3*c;L[0].rotation.x=L[1].rotation.x=0;s.head.rotation.y=-d*1.2;s.mouth.scale.y=1.5;if(once(2)){pop('🤼 SIKU KEADILAN!!',1.4);sfx('ehem')}}
+else if(t<3.8){const u=(t-2.2)/1.6;if(once(3))sfx('wus');g.scale.set(1,1,1);g.position.set(lerp(nx,s.x-d,u),lerp(.86,.95,u)+Math.sin(u*Math.PI)*3,lerp(s.z,s.z+.85,u));g.rotation.x=ease(u*1.3)*1.5;A[1].rotation.set(-1.6,0,1.4);A[0].rotation.x=-3;L[0].rotation.x=.5;m.rotation.x=-.2;s.mouth.scale.y=1.6}
+else if(t<5.4){if(once(4)){shk=.6;sfx('duak');flashFx();pop('💥 BRUAKK!!',1.5);burst(at(s.x,1.2,s.z+.8),[0xfde047,0xffffff,0xfb923c],60,8)}
+m.scale.set(1.5,.4,1.5);s.mouth.scale.y=1.6;stars.forEach((o,i)=>{o.visible=true;o.position.set(s.x+Math.cos(t*6+i*1.57)*.7,1.2,s.z+.85+Math.sin(t*6+i*1.57)*.7)})}
+else go('maaf',s)}
+const hammer=new THREE.Group();hammer.position.set(0,1.35,.2);guru.g.add(hammer);tube(.06,.06,1.1,0xfacc15,0,.55,0,hammer);
+const mallet=new THREE.Group();mallet.position.y=1.15;mallet.rotation.x=Math.PI/2;hammer.add(mallet);tube(.3,.3,.6,0xef4444,0,0,0,mallet);for(const y of[-.34,.34])tube(.34,.34,.1,0xfde047,0,y,0,mallet);hammer.visible=false;
+const lump=new THREE.Mesh(new THREE.SphereGeometry(.14,10,8),mat(0xf87171));
+function palu(k,t,s,g,m){const A=guru.arms,L=guru.legs,z=s.z+.85;if(!k.d)k.d=Math.sign(s.x-k.from.x)||1;const d=k.d,px=s.x-d*1.15;k.look.set(s.x,1.2,z);
+const stand=y=>{g.position.set(px,y,z);g.rotation.y=d*Math.PI/2};
+const orbit=()=>stars.forEach((o,i)=>{o.visible=true;o.position.set(m.position.x+d*(k.n>=9?1.5:0)+Math.cos(t*7+i*1.57)*.65,k.n>=9?.9:2.3,z+Math.sin(t*7+i*1.57)*.65)});
+if(t<.6){const u=ease(t/.6);g.position.set(lerp(k.from.x,px,u),0,lerp(k.from.z,z,u));g.rotation.y=d*Math.PI/2;swing(t);hammer.visible=true;hammer.rotation.x=-.5;if(once(1))pop('🔨 PALU KEADILAN!',1.1)}
+else if(t<5.4){const i=t<1.8?0:t<3?1:2,u=i<2?(t-.6-i*1.2)/1.2:(t-3)/2.4,hit=.82,fall=ease((u-.66)/(hit-.66)),y=u<hit?Math.sin(Math.min(1,u/hit)*Math.PI)*(i<2?1.3+i*.4:3):0;
+stand(y);hammer.rotation.x=u<hit?lerp(-.9,1.45,fall):lerp(1.45,.3,ease((u-hit)/(1-hit)));A[0].rotation.x=A[1].rotation.x=u<hit?lerp(-3,-1.3,fall):-1.3;L[0].rotation.x=-y*.5;L[1].rotation.x=y*.35;
+if(i==2&&u<hit){g.rotation.y+=ease(u/.6)*Math.PI*4;$('rd').style.opacity=.25;if(once(4)){pop('⚡ PUKULAN TERAKHIR!!!',1.6);sfx('degup')}burst(at(px,y+1.6,z),[0xfde047,0xffffff],2,2,1,.5)}
+if(u>=hit&&once(5+i)){const big=i==2;shk=big?1.3:.45+i*.2;sfx('toeng');sfx('duak');flashFx();pop(big?'💥 DUAAARRR!!! 💥':['TOENG! 1','TOENG!! 2'][i],big?1.4:.7);burst(at(s.x,2,z),[0xfde047,0xffffff,0xfb923c,0xef4444],big?150:35+i*25,big?12:6);s.head.add(lump);lump.position.set(0,.42,0);lump.scale.setScalar(1+i*.6)}
+if(k.n>=5){const n=k.n-4,w=u>=hit?Math.abs(Math.sin((u-hit)*60)):0;m.scale.set(1+n*.1,1-n*.15+w*.12,1+n*.1);s.head.rotation.z=Math.sin(t*18)*.12*n;s.mouth.scale.y=1.6;orbit()}}
+else if(t<8){const u=ease((t-5.4)/1);stand(0);hammer.rotation.x=.2;A[0].rotation.x=A[1].rotation.x=-.6;m.scale.set(1,1,1);m.rotation.z=-d*u*1.45;m.position.y=-.15+u*.25;s.mouth.scale.y=1.8;k.n=Math.max(k.n,9);$('rd').style.opacity=0;orbit();
+if(!k.c){k.c=1;sfx('degup')}pop(t<6.3?'😵 K . O . !!!':'Hitung: '+['SATU…','DUA…','TIGA!'][Math.min(2,(t-6.3)/.55|0)],.3)}
+else go('maaf',s)}
+const len=p=>p.slice(1).reduce((n,v,i)=>n+v.distanceTo(p[i]),0);
+function along(o,p,d){for(let i=1;i<p.length;i++){const n=p[i-1].distanceTo(p[i]);if((d<=n||i==p.length-1)&&n>.001){const u=Math.min(1,d/n),x=p[i].x-p[i-1].x,z=p[i].z-p[i-1].z;o.position.set(p[i-1].x+x*u,0,p[i-1].z+z*u);o.rotation.y=Math.atan2(x,z);return}d-=n}}
+const near1=(list,v)=>list.reduce((a,b)=>Math.abs(b-v)<Math.abs(a-v)?b:a);
+function usir(k,t,s,g,m){const L=guru.legs,A=guru.arms,f=k.from,sz=s.z+.85,dx=s.x-f.x,dz=sz-f.z,n=Math.hypot(dx,dz)||1,ux=dx/n,uz=dz/n,ang=Math.atan2(dx,dz),near=Math.max(0,n-1.5);
+g.rotation.y=ang;
+if(t<.5){const c=Math.sin(t/.5*Math.PI);g.scale.set(1+c*.15,1-c*.2,1+c*.15);A[0].rotation.x=A[1].rotation.x=c;if(once(1))pop('💨 HIAAAT…',1)}
+else if(t<1.1){const u=(t-.5)/.6;g.scale.set(1,1,1);g.position.set(f.x+ux*near*u,Math.abs(Math.sin(t*20))*.12,f.z+uz*near*u);swing(t*2,1.2)}
+else if(t<1.7){const u=ease((t-1.1)/.6),a=f.x+ux*near,b=f.z+uz*near;if(once(2))sfx('wus');g.position.set(lerp(a,s.x-ux*.3,u),u+Math.sin(u*Math.PI)*.7,lerp(b,sz-uz*.3,u));g.rotation.x=-1.35*u;L[0].rotation.x=L[1].rotation.x=0;A[0].rotation.set(.3,0,-1.3);A[1].rotation.set(.3,0,1.3)}
+else if(t<3.3){if(once(3)){shk=.8;flashFx();sfx('duak');sfx('wus');pop('🦶🦶 TENDANGAN DUA KAKI!!',1.6);burst(at(s.x,1.4,sz),[0xffffff,0xfde047,0xfb923c],90,9)}
+const u=(t-1.7)/1.5,d=u*u*15+u*2;m.position.set(s.x+ux*d,1+u*2.5,sz+uz*d);m.rotation.set(Math.PI/2,ang,0);s.arms[0].rotation.x=s.arms[1].rotation.x=0;s.mouth.scale.y=1.8;
+flame.visible=true;flame.rotation.order='YXZ';flame.rotation.set(-Math.PI/2,ang,0);flame.position.set(m.position.x-ux*.45,m.position.y,m.position.z-uz*.45);burst(flame.position,[0xfde047,0xf97316,0xe5e7eb],4,2,0,.6);
+const r=ease(u*1.8);g.position.set(lerp(s.x-ux*.3,f.x+ux*near,r),lerp(1,0,r),lerp(sz-uz*.3,f.z+uz*near,r));g.rotation.x=-1.35*(1-ease((u-.55)*2.5))}
+else{s.out=true;s.g.visible=false;done(`${s.name} meluncur pulang. Mejanya kosong.`)}}
+function rudal(k,t,s,g){const b=boss.g,A=guru.arms;k.look.set(0,0,-2);
+if(t<2)enter(k,t,g);
+else if(t<3){b.position.x=5;boss.legs.forEach(l=>l.rotation.x=0);boss.arms[1].rotation.x=-1.6;boss.mouth.scale.y=.4+Math.abs(Math.sin(t*14));A[0].rotation.x=A[1].rotation.x=-2.9;g.position.x=Math.sin(t*50)*.04;guru.mouth.scale.y=1.5;if(once(1)){pop('👨‍💼 Kepsek: “SALAH TINDAKAN?!”',1.4);sfx('salah')}}
+else if(t<4.6){const u=(t-3)/1.6;if(once(2)){sfx('wus');pop('🚀',.6)}rocket.visible=true;rocket.position.set(lerp(4.2,.4,u*u),1.35+Math.sin(u*9)*.15,-3.9-u*.3);rocket.rotation.x=t*9;burst(at(rocket.position.x+.5,rocket.position.y,rocket.position.z),[0x9ca3af,0xfb923c],2,1,-1,.6)}
+else if(t<7){const u=(t-4.6)/2.4;if(once(3)){rocket.visible=false;shk=1.2;flashFx();sfx('duak');pop('💥 KABOOOM!! 💥',1.8);burst(at(0,1,-4.2),[0xef4444,0xf97316,0xfde047,0x4b5563],160,13,9,2);
+g.traverse(o=>{if(o.material){o.userData.c=o.userData.c??o.material.color.getHex();o.material.color.multiplyScalar(.18)}})}
+g.position.set(-u*2.5,Math.sin(u*Math.PI)*3,-4.2);g.rotation.z=u*Math.PI*4;if(u>.8)g.rotation.z=0}
+else if(t<9){g.position.set(-2.5,0,-4.2);g.rotation.set(0,0,Math.sin(t*5)*.12);guru.head.scale.setScalar(1.25);burst(at(-2.5,2.1,-4.2),[0x6b7280],1,.6,-2,.9);if(once(4))pop('🥴 Uhuk… maaf, Pak. Saya cek bukti dulu.',1.9)}
+else{done('Kepsek pulang. Guru masih berasap. Hati-hati menuduh!')}}
+function flashFx(){$('fl').style.transition='none';$('fl').style.opacity=.85;setTimeout(()=>{$('fl').style.transition='opacity .5s';$('fl').style.opacity=0},60)}
+function reset(){bubble.visible=false;spot.intensity=0;guru.head.rotation.x=0;$('ttl').style.transform='translateX(-110%)';hammer.visible=false;lump.parent&&lump.parent.remove(lump);studs.forEach(s=>s.head.rotation.z=0);studs.forEach(s=>{s.g.position.set(s.x,-.15,s.z+.85);s.g.rotation.set(0,Math.PI,0);s.g.scale.set(1,1,1)});const g=guru.g;g.rotation.set(0,g.rotation.y,0);g.scale.set(1,1,1);g.position.y=0;guru.head.scale.setScalar(1);
+g.traverse(o=>{if(o.userData.c!=null&&o.material)o.material.color.setHex(o.userData.c)});guru.legs.concat(guru.arms,boss.legs,boss.arms).forEach(l=>l.rotation.set(0,0,0));door.visible=true;door.position.set(8.55,1.2,-4.2);door.rotation.set(0,0,0);reaper.visible=soul.visible=arc.visible=false;sickle.rotation.set(0,0,0);soul.scale.set(1,1,1);dim(1);$('sl').style.width=0;$('rd').style.opacity=0;boss.g.visible=rocket.visible=flame.visible=false;stars.forEach(o=>o.visible=false)}
+let hov=null,lit=null;
+const ring=new THREE.Mesh(new THREE.TorusGeometry(.75,.07,8,32),new THREE.MeshBasicMaterial({color:0xfde047})),gem=new THREE.Mesh(new THREE.OctahedronGeometry(.22),new THREE.MeshBasicMaterial({color:0xfde047}));ring.rotation.x=Math.PI/2;ring.visible=gem.visible=false;scene.add(ring,gem);
+const glowUp=(s,c)=>s.g.traverse(o=>{if(o.material&&o.material.emissive)o.material.emissive.setHex(c)});
+function mark(s){if(s!==lit){if(lit)glowUp(lit,0);if(s)glowUp(s,0x8a6d00);lit=s}ring.visible=gem.visible=!!s;if(s){const z=s.z+.85;ring.position.set(s.x,.08,z);ring.scale.setScalar(1+Math.sin(clock*6)*.08);gem.position.set(s.x,3+Math.sin(clock*5)*.12,z);gem.rotation.y=clock*3}}
+function walkTo(x,z){const p=guru.g.position,ax=[-6,-2,2,6].reduce((a,b)=>Math.abs(b-x)<Math.abs(a-x)?b:a);near2=v=>(a,b)=>Math.abs(b-v)<Math.abs(a-v)?b:a,cx=[-6,-2,2,6].reduce(near2(p.x)),cz=[-3.75,.1,3.6,7.3].reduce(near2(z));path=[[cx,p.z],[cx,cz],[ax,cz],[ax,z],[x,z]]}
+const ray=new THREE.Raycaster(),ground=new THREE.Plane(new V(0,1,0),0),hl=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1,.05,1)),new THREE.LineBasicMaterial({color:0xfbbf24}));scene.add(hl);
+function aim(e){ray.setFromCamera({x:e.clientX/innerWidth*2-1,y:-e.clientY/innerHeight*2+1},cam);const q=new V();return ray.ray.intersectPlane(ground,q)&&q}
+ren.domElement.onpointermove=e=>{const q=aim(e);hov=pickS(e);ren.domElement.style.cursor=hov?'pointer':'';if(q)hl.position.set(Math.round(q.x),.05,Math.round(q.z))};
+function pickS(e){let b=null,d=Math.max(55,innerHeight*.08);for(const s of studs){if(s.out)continue;for(const h of[2.3,1.5,.9]){const v=new V(s.x,h,s.z+.85).project(cam),n=Math.hypot((v.x+1)/2*innerWidth-e.clientX,(1-v.y)/2*innerHeight-e.clientY);if(n<d){d=n;b=s}}}return b}
+ren.domElement.onpointerleave=()=>hov=null;
+ren.domElement.onpointerdown=e=>{if(!on||kick||sel)return;const s=pickS(e),q=aim(e);target=null;if(s)approach(s);else if(q)walkTo(Math.max(-8,Math.min(8,q.x)),Math.max(-6,Math.min(8,q.z)))};
+onkeydown=e=>{keys[e.code]=1;if(e.code=='Space'){e.preventDefault();approach(near())}if(e.code=='KeyM')$('mute').click()};
+onkeyup=e=>keys[e.code]=0;onwheel=e=>dist=Math.max(9,Math.min(26,dist+e.deltaY*.01));
+onresize=()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();ren.setSize(innerWidth,innerHeight)};
+$('go').onclick=start;$('warn').onclick=()=>approach(near());$('rot').onclick=()=>yaw+=Math.PI/4;$('mute').onclick=()=>{muted=!muted;$('mute').textContent=muted?'🔇':'🔊'};
+const hits=(x,z)=>Math.abs(x)>8.2||z<-6.2||z>8.2||solids.some(s=>Math.abs(x-s.x)<s.w+.3&&Math.abs(z-s.z)<s.d+.3);
+function move(dt){const p=guru.g.position;let dx=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0),dz=(keys.KeyS||keys.ArrowDown?1:0)-(keys.KeyW||keys.ArrowUp?1:0),len=1e9;
+if(dx||dz){path=[];target=null;const c=Math.cos(yaw),s=Math.sin(yaw);[dx,dz]=[dx*c+dz*s,dz*c-dx*s]}
+else if(path.length){dx=path[0][0]-p.x;dz=path[0][1]-p.z;len=Math.hypot(dx,dz);if(len<.08){path.shift();return}}
+else{if(target){const t=target;target=null;guru.g.rotation.y=Math.atan2(t.x-p.x,t.z+.85-p.z);ask(t)}guru.legs.concat(guru.arms).forEach(l=>l.rotation.x*=.8);p.y*=.8;return}
+const l=Math.hypot(dx,dz),v=Math.min(4.5*dt,len);dx=dx/l*v;dz=dz/l*v;
+if(!hits(p.x+dx,p.z))p.x+=dx;if(!hits(p.x,p.z+dz))p.z+=dz;
+{const q=Math.atan2(dx,dz)-guru.g.rotation.y;guru.g.rotation.y+=Math.atan2(Math.sin(q),Math.cos(q))*(1-Math.exp(-14*dt))}p.y=Math.abs(Math.sin(step))*.08;const prev=Math.sin(step);step+=v*3.5;const w=Math.sin(step)*.6;
+guru.legs[0].rotation.x=w;guru.legs[1].rotation.x=-w;guru.arms[0].rotation.x=-w;guru.arms[1].rotation.x=w;if(prev*Math.sin(step)<0)sfx('langkah',0,.15)}
+const look=new V();let last=performance.now();
+function loop(now){requestAnimationFrame(loop);const dt=Math.min((now-last)/1000,.05);last=now;clock+=dt;
+if(keys.KeyQ)yaw-=1.6*dt;if(keys.KeyE)yaw+=1.6*dt;
+shadow.visible=thing.visible=plane.visible=aura.visible=false;
+studs.forEach((s,i)=>{s.head.rotation.y=Math.sin(clock*.7+i*2)*.15;s.head.rotation.x=.2;s.g.scale.y=1+Math.sin(clock*2.5+i)*.015;s.mouth.scale.y=.35;s.arms[0].rotation.z=s.arms[1].rotation.z=0;s.legs[0].rotation.x=0;if(!kick){s.g.rotation.set(0,Math.PI,0);if(ev&&ev.s===s&&!s.out)gesture(s,ev.spot)}s.arms[1].rotation.x=-1+Math.sin(clock*9+i)*.08;s.arms[0].rotation.x=-.9});
+if(wave.visible){const r=wave.userData.r+=dt*9;wave.scale.setScalar(r);wave.material.opacity=Math.max(0,1-r/6);if(r>6)wave.visible=false}
+guru.mouth.scale.y=.35;shk*=Math.exp(-4*dt);
+for(let i=fx.length;i--;){const o=fx[i],u=o.userData;u.life-=dt;u.v.y-=u.gr*dt;o.position.addScaledVector(u.v,dt);o.rotation.x+=dt*6;o.material.opacity=Math.min(1,u.life*2);if(u.life<0){scene.remove(o);o.material.dispose();fx.splice(i,1)}}
+if(on&&sel&&sel.q&&sel.q.live){tickQ(sel.q,dt);if(sel.q.t<=0)fold(sel)}
+if((popT-=dt)<0)$('pop').textContent='';
+if(on){if(fun>=100){fun=0;score+=200;pop('😂 Sekelas ngakak! +200')}reveal-=dt;
+if(kick)cine(dt);
+else if(!sel){time-=dt;move(dt);susp=clamp(susp-dt);
+if(studs.every(s=>s.out||!s.bad))end(true);else if(!ev&&(next-=dt)<0){ev={spot:R()*6|0,s:pick(studs.filter(s=>!s.out&&s.bad)),k:pick(Object.keys(kinds)),lv:0,left:22,beep:0};say(kinds[ev.k])}
+if(ev){const s=ev.s,w=Math.sin(clock*4);ev.left-=dt;
+if((ev.beep-=dt)<0){ev.beep=3;sfx(ev.k=='bayang'||ev.k=='geser'?'geser':ev.k,Math.max(-1,Math.min(1,(s.x-guru.g.position.x)*Math.cos(yaw)/5)),ev.k=='bayang'?.04:.25)}
+if(Math.hypot(s.x-guru.g.position.x,s.z-guru.g.position.z)<3)susp=clamp(susp+7*dt);
+if(ev.k=='bayang'){shadow.visible=true;shadow.position.set(s.x+w*.5,.02,s.z-.75)}
+if(ev.k=='geser'){thing.visible=true;thing.position.set(s.x+.4+w*.3,.93,s.z+.2)}
+if(ev.k=='kertas'){plane.visible=true;plane.scale.setScalar(.6);plane.position.set(s.x+.45,.9,s.z+w*.08);plane.rotation.y=w}
+if(ev.k=='bisik')s.head.rotation.y=.6+w*.15;
+if(ev.left<0){order-=15;say(`Lolos! ${s.name} berhasil berulah.`);sfx('salah');ev=null;next=3}}
+if(order<=0)end(false);else if(time<=0)end(true)}
+plane.scale.setScalar(ev&&ev.k=='kertas'?.6:1);
+$('time').textContent=`⏱ ${Math.max(0,time|0)}s`;$('score').textContent=Math.round(score);$('b0').style.width=clamp(order)+'%';$('b1').style.width=susp+'%';$('b2').style.width=fun+'%'}
+const f=kick&&kick.type!='siku'&&kick.type!='palu'?at(0,0,-2):new V(guru.g.position.x*.5,0,guru.g.position.z*.6),d=dist*(cam.aspect<1?1.45:1);
+mark(on&&!kick?[sel,target,hov].find(x=>x&&!x.out)||null:null);
+const k=1-Math.exp(-5*dt);look.lerp(f,k);cam.position.lerp(new V(f.x+Math.sin(yaw)*d*.62,f.y+d*.8,f.z+Math.cos(yaw)*d*.62),k);cam.lookAt(look);const j=at((R()-.5)*shk,(R()-.5)*shk,0);cam.position.add(j);ren.render(scene,cam);cam.position.sub(j)}
+cam.position.set(0,12,10);requestAnimationFrame(loop);
+</script>
+</body>
+</html>
